@@ -1,0 +1,108 @@
+"""Rotas de documentos. Autorização: papel admin para escrever, filtro por grupo para ler."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, File, Form, Response, UploadFile
+from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
+
+from app.api.deps import DbDep, SettingsDep
+from app.auth.dependencies import CurrentUserDep, require_admin
+from app.auth.policy import DocumentAcl, can_list_document
+from app.errors import NotFoundError
+from app.ingestion.service import ingest_document
+from app.store.models import DocumentRecord
+from app.store.repository import delete_document, list_documents
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+class DocumentOut(BaseModel):
+    id: str
+    title: str
+    logical_id: str
+    version: int
+    status: str
+    acl_groups: list[str]
+    mime: str
+    chunks: int
+    created_at: str
+
+
+class DocumentListOut(BaseModel):
+    documents: list[DocumentOut]
+
+
+class UploadOut(BaseModel):
+    document_id: str
+    chunks: int
+    status: str
+    duplicate: bool
+
+
+@router.get("", response_model=DocumentListOut)
+def list_visible_documents(principal: CurrentUserDep, conn: DbDep) -> DocumentListOut:
+    visible = [
+        _document_out(doc)
+        for doc in list_documents(conn, principal.tenant_id)
+        if can_list_document(principal, DocumentAcl(doc.tenant_id, frozenset(doc.acl_groups)))
+    ]
+    return DocumentListOut(documents=visible)
+
+
+@router.post("", status_code=201, response_model=UploadOut)
+async def upload_document(
+    principal: CurrentUserDep,
+    settings: SettingsDep,
+    conn: DbDep,
+    file: Annotated[UploadFile, File()],
+    acl_groups: Annotated[str | None, Form()] = None,
+    title: Annotated[str | None, Form()] = None,
+    logical_id: Annotated[str | None, Form()] = None,
+) -> UploadOut:
+    require_admin(principal)
+    # Lê no máximo um byte além do limite: um ficheiro maior é detectado sem o carregar todo.
+    data = await file.read(settings.max_upload_bytes + 1)
+    result = await run_in_threadpool(
+        lambda: ingest_document(
+            conn,
+            settings=settings,
+            tenant_id=principal.tenant_id,
+            filename=file.filename,
+            data=data,
+            title=title,
+            logical_id=logical_id,
+            acl_groups=acl_groups,
+        )
+    )
+    return UploadOut(
+        document_id=result.document_id,
+        chunks=result.chunks,
+        status=result.status,
+        duplicate=result.duplicate,
+    )
+
+
+@router.delete("/{document_id}", status_code=204)
+def remove_document(document_id: str, principal: CurrentUserDep, conn: DbDep) -> Response:
+    require_admin(principal)
+    # Pesquisa filtrada por tenant: um id de outro tenant responde 404, nunca 403.
+    with conn:  # commit só se a eliminação correr sem erro
+        deleted = delete_document(conn, principal.tenant_id, document_id)
+    if not deleted:
+        raise NotFoundError("Documento não encontrado.", code="document_not_found")
+    return Response(status_code=204)
+
+
+def _document_out(doc: DocumentRecord) -> DocumentOut:
+    return DocumentOut(
+        id=doc.id,
+        title=doc.title,
+        logical_id=doc.logical_id,
+        version=doc.version,
+        status=doc.status,
+        acl_groups=list(doc.acl_groups),
+        mime=doc.mime,
+        chunks=doc.chunk_count,
+        created_at=doc.created_at,
+    )

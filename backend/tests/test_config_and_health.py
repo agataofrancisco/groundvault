@@ -1,0 +1,58 @@
+"""Grupo 1: configuração (DEMO_MODE, segredos, limites) e GET /health."""
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from app.config import Settings
+from tests.conftest import TEST_JWT_SECRET, make_settings
+
+
+def test_real_mode_without_llm_key_refuses_to_start(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="LLM_API_KEY"):
+        make_settings(tmp_path, demo_mode=False, llm_api_key=None)
+
+
+def test_real_mode_with_blank_llm_key_refuses_to_start(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="LLM_API_KEY"):
+        make_settings(tmp_path, demo_mode=False, llm_api_key="   ")
+
+
+def test_real_mode_with_llm_key_and_secret_starts(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, demo_mode=False, llm_api_key="sk-teste-local")
+    assert settings.llm_provider == "openai-compatible"
+
+
+def test_demo_mode_without_any_key_starts_with_mock_provider(tmp_path: Path) -> None:
+    settings = Settings(_env_file=None, demo_mode=True, data_dir=tmp_path)
+    assert settings.llm_provider == "mock"
+    assert settings.jwt_secret is not None
+    assert len(settings.jwt_secret.get_secret_value()) >= 32
+
+
+def test_real_mode_requires_jwt_secret(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="JWT_SECRET"):
+        Settings(_env_file=None, demo_mode=False, llm_api_key="sk-x", data_dir=tmp_path)
+
+
+def test_short_jwt_secret_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="32 caracteres"):
+        make_settings(tmp_path, jwt_secret="curto")
+
+
+def test_overlap_must_be_smaller_than_chunk_size(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="CHUNK_OVERLAP"):
+        make_settings(tmp_path, chunk_size=100, chunk_overlap=100)
+
+
+def test_secret_is_not_shown_in_repr(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path)
+    assert TEST_JWT_SECRET not in repr(settings)
+
+
+def test_health_answers_without_authentication(client: TestClient) -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "demo_mode": True, "llm_provider": "mock"}

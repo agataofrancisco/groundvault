@@ -1,0 +1,22 @@
+# Ambiente virtual e caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+
+# Dados de runtime (SQLite, índices derivados)
+data/runtime/
+*.sqlite
+*.sqlite3
+
+# Frontend
+node_modules/
+frontend/.next/
+frontend/out/
