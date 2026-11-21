@@ -14,9 +14,7 @@ from app.retrieval.tokenizer import normalize_text, tokenize
 _SENTENCE_PATTERN = re.compile(r"[^.!?…]+[.!?…]*")
 _ISO_DATE_PATTERN = re.compile(r"(?<!\d)(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?!\d)")
 _DMY_DATE_PATTERN = re.compile(r"(?<!\d)(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?!\d)")
-_MIXED_FRACTION_PATTERN = re.compile(
-    r"(?<![\w/])([+-]?\d+)\s+(\d+)\s*/\s*(\d+)(\s?[%‰])?(?![\w/])"
-)
+_MIXED_FRACTION_PATTERN = re.compile(r"(?<![\w/])([+-]?\d+)\s+(\d+)\s*/\s*(\d+)(\s?[%‰])?(?![\w/])")
 _FRACTION_PATTERN = re.compile(r"(?<![\w/])([+-]?\d+)\s*/\s*(\d+)(\s?[%‰])?(?![\w/])")
 _NUMBER_PATTERN = re.compile(r"(?<![\w/])([+-]?\d+(?:[.,]\d+)*)(\s?[%‰])?(?![\w/])")
 _THOUSANDS_PATTERN = re.compile(r"\d{1,3}(?:\.\d{3})+")
@@ -61,9 +59,11 @@ def has_negation(value: object) -> bool:
     if not isinstance(value, str):
         return False
     normalized = normalize_text(value)
-    return bool(set(tokenize(normalized)) & _NEGATION_TOKENS) or bool(
-        _NEGATED_CONTRACTION_PATTERN.search(normalized)
-    ) or bool(_NEGATIVE_NO_PATTERN.search(normalized))
+    return (
+        bool(set(tokenize(normalized)) & _NEGATION_TOKENS)
+        or bool(_NEGATED_CONTRACTION_PATTERN.search(normalized))
+        or bool(_NEGATIVE_NO_PATTERN.search(normalized))
+    )
 
 
 def sentences(value: object) -> list[str]:
@@ -99,11 +99,7 @@ def numbers(value: object) -> set[str]:
             continue
         day, month, year = (int(part) for part in match.groups())
         # Só se converte quando a ordem DMY é inequívoca; 01/02/2025 conserva-se.
-        token = (
-            _canonical_date(year, month, day)
-            if day > 12 and month <= 12
-            else None
-        )
+        token = _canonical_date(year, month, day) if day > 12 and month <= 12 else None
         found.add(token or f"date:{day:02d}/{month:02d}/{year:04d}")
         occupied.append(match.span())
 

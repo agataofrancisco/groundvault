@@ -55,10 +55,14 @@ def test_secret_is_not_shown_in_repr(tmp_path: Path) -> None:
 def test_health_answers_without_authentication(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok",
-        "demo_mode": True,
-        "llm_provider": "mock",
-        "embedding_backend": "hash-fallback",
-        "reranker_status": "unavailable",
-    }
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["demo_mode"] is True
+    assert body["llm_provider"] == "mock"
+    assert body["embedding_backend"] == "hash-fallback"
+    assert body["reranker_status"] == "unavailable"
+    assert body["components"]["database"] == "ok"
+    assert body["components"]["dense_index"] == "ok"
+    assert body["components"]["embeddings"] == "hash-fallback"
+    assert body["components"]["llm_provider"] == "mock"
+    assert "LLM_API_KEY" not in response.text

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.config import DEFAULT_MAX_UPLOAD_BYTES, Settings
 from app.main import create_app
+from tests.fake_llm_server import scripted_llm  # noqa: F401  (fixture partilhada)
 
 TEST_JWT_SECRET = "segredo-de-teste-com-mais-de-trinta-e-dois-caracteres"
 

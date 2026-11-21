@@ -100,8 +100,7 @@ def verify_claim(
     relevant_polarities = {
         has_negation(sentence)
         for sentence in source_sentences
-        if len(claim_terms & content_terms(sentence)) / len(claim_terms)
-        >= thresholds.uncertain
+        if len(claim_terms & content_terms(sentence)) / len(claim_terms) >= thresholds.uncertain
     }
     if any(polarity != claim_negated for polarity in relevant_polarities):
         return _unsupported(text, "negation_mismatch", valid)

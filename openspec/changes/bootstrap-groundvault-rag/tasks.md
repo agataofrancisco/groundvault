@@ -39,17 +39,17 @@
 
 ## 6. Resposta fundamentada
 
-- [ ] 6.1 Implementar o provider LLM compatível com OpenAI (timeout, retries só transitórios) e o provider mock extractivo; verificar com testes que usam um servidor HTTP falso para 429, 5xx e timeout
-- [ ] 6.2 Implementar a construção do prompt com documentos delimitados e o parsing do JSON de saída com validação Pydantic; verificar com teste de JSON inválido → erro tratado
-- [ ] 6.3 Implementar o verificador (citações permitidas, consistência numérica, sobreposição lexical, limiares); verificar com testes de "15 vs 30 dias", citação inventada e paráfrase
-- [ ] 6.4 Implementar a abstenção, a flag `suspected_injection` e `POST /ask` (incluindo 503 `llm_unavailable`); verificar com testes de pergunta fora do corpus, documento malicioso e provider em baixo
-- [ ] 6.5 Escrever `docs/learn/06-geracao-e-citacoes.md`, `07-verificacao-e-abstencao.md` e `08-prompt-injection.md`; verificar que cada modo de falha descrito tem um teste correspondente referenciado
+- [x] 6.1 Implementar o provider LLM compatível com OpenAI (timeout, retries só transitórios) e o provider mock extractivo; verificar com testes que usam um servidor HTTP falso para 429, 5xx e timeout
+- [x] 6.2 Implementar a construção do prompt com documentos delimitados e o parsing do JSON de saída com validação Pydantic; verificar com teste de JSON inválido → erro tratado
+- [x] 6.3 Implementar o verificador (citações permitidas, consistência numérica, sobreposição lexical, limiares); verificar com testes de "15 vs 30 dias", citação inventada e paráfrase
+- [x] 6.4 Implementar a abstenção, a flag `suspected_injection` e `POST /ask` (incluindo 503 `llm_unavailable`); verificar com testes de pergunta fora do corpus, documento malicioso e provider em baixo
+- [x] 6.5 Escrever `docs/learn/06-geracao-e-citacoes.md`, `07-verificacao-e-abstencao.md` e `08-prompt-injection.md`; verificar que cada modo de falha descrito tem um teste correspondente referenciado
 
 ## 7. Operação e observabilidade
 
-- [ ] 7.1 Implementar logging JSON com `request_id` e redacção (sem perguntas nem excertos); verificar com teste que captura os logs de um `/ask` e confirma que a pergunta não aparece
-- [ ] 7.2 Implementar `GET /metrics` (formato Prometheus, só admin) com contadores e latência por etapa; verificar com teste de que 3 perguntas → `ask_requests_total 3`
-- [ ] 7.3 Completar `/health` com os componentes (índices, embeddings, reranker, provider); verificar com teste em modo offline que reporta `hash-fallback` e `mock`
+- [x] 7.1 Implementar logging JSON com `request_id` e redacção (sem perguntas nem excertos); verificar com teste que captura os logs de um `/ask` e confirma que a pergunta não aparece
+- [x] 7.2 Implementar `GET /metrics` (formato Prometheus, só admin) com contadores e latência por etapa; verificar com teste de que 3 perguntas → `ask_requests_total 3`
+- [x] 7.3 Completar `/health` com os componentes (índices, embeddings, reranker, provider); verificar com teste em modo offline que reporta `hash-fallback` e `mock`
 
 ## 8. Avaliação
 
