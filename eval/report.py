@@ -1,5 +1,5 @@
 """Escrita dos relatórios da avaliação: JSON (completo), CSV (uma linha por modo e pergunta) e
-Markdown (resumo legível). Valores não medidos aparecem sempre como `TODO: medir`.
+Markdown (resumo legível). `n/a` = a métrica não se aplica a esse subconjunto; `TODO: medir` = não medido nesta execução.
 """
 
 import csv
@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 TODO = "TODO: medir"
+NOT_APPLICABLE = "n/a"
 MODE_LABELS = {"dense": "dense", "bm25": "bm25", "hybrid": "hybrid"}
 CATEGORY_ORDER = ("exact", "multi_hop", "missing", "ambiguous", "old_version", "unauthorized")
 
@@ -57,7 +58,7 @@ def render_markdown(payload: Mapping[str, Any]) -> str:
     lines += [
         f"| Data (UTC) | {meta['generated_at']} |",
         f"| Commit | {meta['commit']}{' (árvore com alterações não commitadas)' if meta['dirty_worktree'] else ''} |",
-        f"| Provider | {meta['provider']} ({meta['provider_note']}) |",
+        f"| Provider | {meta['provider']}: {meta['provider_note']} |",
         f"| Embeddings | {meta['embedding_backend']} |",
         f"| Reranker | {meta['reranker']} |",
         f"| Perguntas | {meta['questions']} |",
@@ -149,6 +150,7 @@ def render_markdown(payload: Mapping[str, Any]) -> str:
         "- **falsa abstenção**: perguntas com resposta esperada que foram recusadas.",
         "- **fugas**: chunks devolvidos sem permissão pela política ou com chave proibida no golden set.",
         "- **p50/p95**: percentis por posição de ordem sobre chamadas em processo (sem HTTP).",
+        "- **n/a**: a métrica não tem casos aplicáveis nesse subconjunto (por exemplo, recall numa categoria só de abstenção). **TODO: medir**: não foi medido nesta execução.",
         "",
     ]
     return "\n".join(lines)
@@ -162,7 +164,7 @@ def _ordered_categories(by_category: Mapping[str, Any]) -> list[str]:
 
 def _num(value: object) -> str:
     if value is None:
-        return TODO
+        return NOT_APPLICABLE
     if isinstance(value, float):
         return f"{value:.3f}"
     return str(value)
@@ -170,7 +172,7 @@ def _num(value: object) -> str:
 
 def _pct(value: object) -> str:
     if value is None:
-        return TODO
+        return NOT_APPLICABLE
     if isinstance(value, (int, float)):
         return f"{float(value) * 100:.1f}%"
     return str(value)
@@ -178,7 +180,7 @@ def _pct(value: object) -> str:
 
 def _usd(value: object) -> str:
     if value is None:
-        return TODO
+        return NOT_APPLICABLE
     return f"{float(value):.6f}"
 
 
