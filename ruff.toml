@@ -4,3 +4,7 @@ target-version = "py312"
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP"]
+
+[lint.per-file-ignores]
+# O relatório Markdown tem prosa em português em linhas longas; quebrar as frases piora a leitura.
+"eval/report.py" = ["E501"]
