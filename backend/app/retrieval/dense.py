@@ -72,6 +72,13 @@ class DenseIndex:
         self._embedder = embedder
         self._lock = threading.RLock()
 
+    def close(self) -> None:
+        """Fecha os recursos persistentes do cliente Chroma."""
+        with self._lock:
+            close = getattr(self._client, "close", None)
+            if callable(close):
+                close()
+
     def index_document(self, document: DocumentRecord, chunks: Sequence[ChunkRecord]) -> int:
         if not chunks:
             return 0

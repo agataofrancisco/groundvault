@@ -14,13 +14,15 @@ Uso (a partir da raiz do projecto):
 
 import argparse
 import asyncio
+import gc
 import hashlib
 import logging
-import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
+import uuid
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -113,6 +115,7 @@ def eval_settings(data_dir: Path) -> Settings:
         jwt_secret=EVAL_JWT_SECRET,
         reranker_backend="none",
         embedding_backend="hash",
+        llm_price_per_mtok_usd=0.0,
         log_level="WARNING",
     )
 
@@ -308,55 +311,96 @@ def run_evaluation(
     answer: AnswerFn = answer_from_hits,
     meta: dict[str, Any] | None = None,
 ) -> EvalRun:
-    """Indexa o corpus num directório limpo e mede cada modo sobre as mesmas perguntas."""
+    """Indexa o corpus num directório temporário próprio e mede cada modo."""
+    _assert_eval_settings(settings)
+    if not items:
+        raise ValueError("golden set não pode estar vazio")
     entries = load_manifest(manifest)
-    if settings.data_dir.exists():
-        shutil.rmtree(settings.data_dir, ignore_errors=True)
-    init_schema(settings.database_path)
-    retrieval = build_retrieval(settings)
-    seeded = seed_corpus(settings, retrieval, entries, manifest.parent)
-    if seeded.errors:
-        raise RuntimeError(f"corpus com erros: {seeded.errors[:3]}")
-
-    provider = ExtractiveMockProvider()
-    thresholds = VerificationThresholds(
-        supported=settings.verifier_supported_threshold,
-        uncertain=settings.verifier_uncertain_threshold,
-        question_coverage=settings.verifier_question_coverage,
-    )
-    conn = connect(settings.database_path)
-    try:
-        index = chunk_index(conn)
-        run = EvalRun(
-            meta={
-                **(meta or {}),
-                "modes": list(modes),
-                "questions": len(items),
-                "documents_indexed": seeded.indexed,
-                "chunks_indexed": seeded.chunks_written,
-            }
-        )
-        for mode in modes:
-            for item in items:
-                run.results.append(
-                    asyncio.run(
-                        evaluate_item(
-                            conn=conn,
-                            retrieval=retrieval,
-                            provider=provider,
-                            thresholds=thresholds,
-                            context_k=settings.answer_context_k,
-                            index=index,
-                            item=item,
-                            mode=mode,
-                            search=search,
-                            answer=answer,
-                        )
-                    )
+    parent = settings.data_dir.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="groundvault-eval-", dir=parent) as temporary:
+        run_settings = settings.model_copy(update={"data_dir": Path(temporary)})
+        init_schema(run_settings.database_path)
+        retrieval = build_retrieval(run_settings)
+        try:
+            if (
+                retrieval.embedding_backend != "hash-fallback"
+                or retrieval.reranker_status != "disabled"
+            ):
+                raise RuntimeError(
+                    "Backend efectivo contradiz o modo de avaliação "
+                    "(hash-fallback/sem reranker)."
                 )
-    finally:
-        conn.close()
+            seeded = seed_corpus(run_settings, retrieval, entries, manifest.parent)
+            if seeded.errors:
+                raise RuntimeError(f"corpus com erros: {seeded.errors[:3]}")
+
+            provider = ExtractiveMockProvider()
+            thresholds = VerificationThresholds(
+                supported=settings.verifier_supported_threshold,
+                uncertain=settings.verifier_uncertain_threshold,
+                question_coverage=settings.verifier_question_coverage,
+            )
+            conn = connect(run_settings.database_path)
+            try:
+                index = chunk_index(conn)
+                run = EvalRun(
+                    meta={
+                        **(meta or {}),
+                        "provider": "extractive-mock",
+                        "provider_note": (
+                            "provider extractivo simulado; sem chamadas de rede; "
+                            "custo real de LLM não medido"
+                        ),
+                        "embedding_backend": retrieval.embedding_backend,
+                        "reranker": retrieval.reranker_status,
+                        "modes": list(modes),
+                        "questions": len(items),
+                        "documents_indexed": seeded.indexed,
+                        "chunks_indexed": seeded.chunks_written,
+                    }
+                )
+                for mode in modes:
+                    for item in items:
+                        run.results.append(
+                            asyncio.run(
+                                evaluate_item(
+                                    conn=conn,
+                                    retrieval=retrieval,
+                                    provider=provider,
+                                    thresholds=thresholds,
+                                    context_k=settings.answer_context_k,
+                                    index=index,
+                                    item=item,
+                                    mode=mode,
+                                    search=search,
+                                    answer=answer,
+                                )
+                            )
+                        )
+            finally:
+                conn.close()
+        finally:
+            retrieval.close()
+            del retrieval
+            gc.collect()
     return run
+
+
+def _assert_eval_settings(settings: Settings) -> None:
+    mismatches = []
+    if not settings.demo_mode:
+        mismatches.append("demo_mode=true/provider mock")
+    if settings.embedding_backend != "hash":
+        mismatches.append("embedding_backend=hash")
+    if settings.reranker_backend != "none":
+        mismatches.append("reranker_backend=none")
+    if settings.llm_price_per_mtok_usd != 0:
+        mismatches.append("llm_price_per_mtok_usd=0")
+    if mismatches:
+        raise ValueError(
+            "Configuração incompatível com o runner de avaliação: " + ", ".join(mismatches)
+        )
 
 
 def collect_meta(settings: Settings, golden: Path, manifest: Path) -> dict[str, Any]:
@@ -365,12 +409,12 @@ def collect_meta(settings: Settings, golden: Path, manifest: Path) -> dict[str, 
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "commit": commit,
         "dirty_worktree": dirty,
-        "provider": settings.llm_provider,
-        "provider_note": "provider simulado extractivo (sem chamadas de rede)"
-        if settings.llm_provider == "mock"
-        else "provider OpenAI-compatible",
+        "provider": "extractive-mock",
+        "provider_note": (
+            "provider extractivo simulado; sem chamadas de rede; custo real de LLM não medido"
+        ),
         "embedding_backend": "hash-fallback",
-        "reranker": "desactivado (RERANKER_BACKEND=none, não medido)",
+        "reranker": "disabled",
         "config": {
             "chunk_size": settings.chunk_size,
             "chunk_overlap": settings.chunk_overlap,
@@ -381,12 +425,34 @@ def collect_meta(settings: Settings, golden: Path, manifest: Path) -> dict[str, 
             "verifier_supported_threshold": settings.verifier_supported_threshold,
             "verifier_uncertain_threshold": settings.verifier_uncertain_threshold,
             "verifier_question_coverage": settings.verifier_question_coverage,
-            "price_per_mtok_usd": settings.llm_price_per_mtok_usd,
+            "price_per_mtok_usd": 0.0,
         },
         "golden_sha256": _sha256(golden),
         "manifest_sha256": _sha256(manifest),
+        "corpus_sha256": _corpus_sha256(load_manifest(manifest), manifest.parent),
         "python": sys.version.split()[0],
     }
+
+
+def _corpus_sha256(entries: Sequence[CorpusEntry], root: Path) -> str:
+    """Hash determinístico dos caminhos relativos e bytes de todos os ficheiros do corpus."""
+    digest = hashlib.sha256()
+    root = root.resolve()
+    files: dict[str, bytes] = {}
+    for entry in entries:
+        relative = Path(entry.file)
+        resolved = (root / relative).resolve()
+        if not resolved.is_relative_to(root):
+            raise ValueError(f"caminho do corpus fora da raiz: {entry.file}")
+        key = relative.as_posix()
+        files[key] = resolved.read_bytes()
+    for relative, content in sorted(files.items()):
+        path_bytes = relative.encode("utf-8")
+        digest.update(len(path_bytes).to_bytes(8, "big"))
+        digest.update(path_bytes)
+        digest.update(len(content).to_bytes(8, "big"))
+        digest.update(content)
+    return digest.hexdigest()
 
 
 def _sha256(path: Path) -> str:
@@ -445,6 +511,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING)
 
+    if args.limit is not None and args.limit <= 0:
+        parser.error("--limit tem de ser maior que zero")
+
     settings = eval_settings(args.data_dir)
     manifest_entries: list[CorpusEntry] = load_manifest(args.manifest)
     sections = compute_sections(manifest_entries, args.manifest.parent, settings)
@@ -453,6 +522,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         for error in errors:
             print(f"ERRO {error}", file=sys.stderr)
         return 2
+    if not items:
+        parser.error("golden set não pode estar vazio")
     if args.limit is not None:
         items = items[: args.limit]
 
@@ -462,9 +533,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     summary = summarize(run, settings.llm_price_per_mtok_usd)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    base = (
-        args.results_dir / f"{stamp}_{meta['commit']}{'-dirty' if meta['dirty_worktree'] else ''}"
+    base_name = (
+        f"{stamp}_{meta['commit']}{'-dirty' if meta['dirty_worktree'] else ''}_{uuid.uuid4().hex}"
     )
+    base = args.results_dir / base_name
     rows = [item_row(row) for row in run.results]
     leaks = [
         {"mode": row.mode, "id": row.item.id, "user": row.item.user, "detail": detail}

@@ -17,6 +17,10 @@ class Retrieval:
     bm25: Bm25Cache
     reranker: Reranker | None
 
+    def close(self) -> None:
+        """Liberta os recursos persistentes do backend de pesquisa."""
+        self.dense.close()
+
     @property
     def embedding_backend(self) -> str:
         return self.embedder.name
@@ -31,10 +35,13 @@ class Retrieval:
 
 def build_retrieval(settings: Settings) -> Retrieval:
     embedder = build_embedder(settings)
+    reranker = build_reranker(settings)
+    bm25 = Bm25Cache(settings.bm25_cache_size)
+    dense = DenseIndex(settings.chroma_path, embedder)
     return Retrieval(
         settings=settings,
         embedder=embedder,
-        dense=DenseIndex(settings.chroma_path, embedder),
-        bm25=Bm25Cache(settings.bm25_cache_size),
-        reranker=build_reranker(settings),
+        dense=dense,
+        bm25=bm25,
+        reranker=reranker,
     )

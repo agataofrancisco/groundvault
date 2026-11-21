@@ -16,18 +16,18 @@ CATEGORY_ORDER = ("exact", "multi_hop", "missing", "ambiguous", "old_version", "
 
 def write_json(path: Path, payload: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
-    )
+    with path.open("x", encoding="utf-8") as handle:
+        handle.write(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
 
 
 def write_csv(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if not rows:
-        path.write_text("", encoding="utf-8")
+        with path.open("x", encoding="utf-8"):
+            pass
         return
     fieldnames = list(rows[0].keys())
-    with path.open("w", encoding="utf-8", newline="") as handle:
+    with path.open("x", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         for row in rows:
@@ -46,7 +46,7 @@ def render_markdown(payload: Mapping[str, Any]) -> str:
     modes = list(meta["modes"])
     lines: list[str] = ["# Relatório de avaliação do GroundVault", ""]
 
-    if meta["provider"] == "mock":
+    if meta["provider"] == "extractive-mock":
         lines += [
             "> **provider: mock.** As métricas de geração medem o pipeline com um provider extractivo "
             "determinístico. **Não são a qualidade de um modelo de linguagem real.** Os embeddings são "
@@ -66,6 +66,7 @@ def render_markdown(payload: Mapping[str, Any]) -> str:
         f"| Documentos / chunks indexados | {meta['documents_indexed']} / {meta['chunks_indexed']} |",
         f"| SHA-256 do golden set | `{meta['golden_sha256']}` |",
         f"| SHA-256 do manifesto | `{meta['manifest_sha256']}` |",
+        f"| SHA-256 do corpus | `{meta['corpus_sha256']}` |",
         f"| Configuração | `{_inline(meta['config'])}` |",
         "",
         "## Resumo por modo",
@@ -134,8 +135,8 @@ def render_markdown(payload: Mapping[str, Any]) -> str:
         f"- Qualidade de geração de um LLM real: {TODO} (exige chave e execução com o provider real).",
         f"- Embeddings semânticos (sentence-transformers) em vez de hash-fallback: {TODO}.",
         f"- Efeito do reranker cross-encoder na precisão do topo e na latência: {TODO}.",
-        f"- Custo real por pergunta com um provider pago: {TODO}. O valor acima é 0 USD porque o "
-        "provider simulado não tem custo.",
+        f"- Custo real por pergunta com um provider pago: {TODO}. O custo do LLM real não foi medido; "
+        "o runner usa provider simulado e preço configurado a zero.",
         f"- Latência em hardware de produção (esta medição é local, Windows, sem GPU): {TODO}.",
     ]
 
