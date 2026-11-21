@@ -53,11 +53,11 @@
 
 ## 8. Avaliação
 
-- [ ] 8.1 Implementar `eval/run_eval.py` (recall@5, MRR, cobertura de citações, abstenção correcta, fugas, p50/p95, custo estimado) por modo e categoria; verificar com testes unitários das funções de métrica sobre exemplos calculados à mão
-- [ ] 8.2 Gerar os relatórios JSON/CSV/Markdown com metadados de execução (data, commit, config, provider) e `TODO: medir` para o que não foi medido; verificar que o relatório mock diz `provider: mock`
-- [ ] 8.3 Tornar as fugas de autorização bloqueantes (exit ≠ 0); verificar com um teste que introduz uma fuga artificial e espera falha
-- [ ] 8.4 Correr a avaliação mock completa e gravar os resultados reais em `eval/results/`; verificar que os três modos foram avaliados sobre as mesmas perguntas
-- [ ] 8.5 Escrever `docs/learn/09-avaliacao-e-metricas.md` (o que cada métrica mede, como se calcula, como interpretar os resultados obtidos); verificar que os números citados vêm do ficheiro de resultados
+- [x] 8.1 Implementar `eval/run_eval.py` (recall@5, MRR, cobertura de citações, abstenção correcta, fugas, p50/p95, custo estimado) por modo e categoria; verificar com testes unitários das funções de métrica sobre exemplos calculados à mão
+- [x] 8.2 Gerar os relatórios JSON/CSV/Markdown com metadados de execução (data, commit, config, provider) e `TODO: medir` para o que não foi medido; verificar que o relatório mock diz `provider: mock`
+- [x] 8.3 Tornar as fugas de autorização bloqueantes (exit ≠ 0); verificar com um teste que introduz uma fuga artificial e espera falha
+- [x] 8.4 Correr a avaliação mock completa e gravar os resultados reais em `eval/results/`; verificar que os três modos foram avaliados sobre as mesmas perguntas
+- [x] 8.5 Escrever `docs/learn/09-avaliacao-e-metricas.md` (o que cada métrica mede, como se calcula, como interpretar os resultados obtidos); verificar que os números citados vêm do ficheiro de resultados
 
 ## 9. Frontend
 
