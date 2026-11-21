@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     )
 
     demo_mode: bool = False
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     jwt_secret: SecretStr | None = None
     jwt_ttl_minutes: int = Field(default=60, ge=1, le=24 * 60)
     llm_api_key: SecretStr | None = None
@@ -43,11 +44,25 @@ class Settings(BaseSettings):
         default="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", min_length=1, max_length=200
     )
     bm25_cache_size: int = Field(default=32, ge=1, le=1024)
+    llm_base_url: str = Field(default="https://openrouter.ai/api/v1", min_length=1, max_length=300)
+    llm_model: str = Field(default="openai/gpt-4o-mini", min_length=1, max_length=200)
+    llm_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    # Preço estimado por milhão de tokens (entrada + saída). Só usado em estimativas de custo
+    # de providers reais; o provider simulado não tem custo.
+    llm_price_per_mtok_usd: float = Field(default=0.0, ge=0)
+    answer_context_k: int = Field(default=5, ge=1, le=10)
+    verifier_supported_threshold: float = Field(default=0.6, gt=0, le=1)
+    verifier_uncertain_threshold: float = Field(default=0.3, ge=0, lt=1)
+    verifier_question_coverage: float = Field(default=0.6, ge=0, le=1)
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "Settings":
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("CHUNK_OVERLAP tem de ser menor que CHUNK_SIZE")
+        if self.verifier_uncertain_threshold >= self.verifier_supported_threshold:
+            raise ValueError(
+                "VERIFIER_UNCERTAIN_THRESHOLD tem de ser menor que VERIFIER_SUPPORTED_THRESHOLD"
+            )
 
         if not self.demo_mode and not _has_secret(self.llm_api_key):
             raise ValueError(

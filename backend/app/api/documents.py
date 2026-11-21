@@ -13,7 +13,7 @@ from app.errors import NotFoundError
 from app.ingestion.service import IngestResult, ingest_document
 from app.retrieval.indexing import forget_document, index_ingested_document
 from app.store.models import DocumentRecord
-from app.store.repository import delete_document, list_documents
+from app.store.repository import delete_document, get_document, list_documents
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -49,6 +49,17 @@ def list_visible_documents(principal: CurrentUserDep, conn: DbDep) -> DocumentLi
         if can_list_document(principal, DocumentAcl(doc.tenant_id, frozenset(doc.acl_groups)))
     ]
     return DocumentListOut(documents=visible)
+
+
+@router.get("/{document_id}", response_model=DocumentOut)
+def get_document_metadata(document_id: str, principal: CurrentUserDep, conn: DbDep) -> DocumentOut:
+    """Metadados de um documento (sem conteúdo). Alvo dos links `source_url` das citações."""
+    document = get_document(conn, principal.tenant_id, document_id)
+    if document is None or not can_list_document(
+        principal, DocumentAcl(document.tenant_id, frozenset(document.acl_groups))
+    ):
+        raise NotFoundError("Documento não encontrado.", code="document_not_found")
+    return _document_out(document)
 
 
 @router.post("", status_code=201, response_model=UploadOut)

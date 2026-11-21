@@ -6,18 +6,20 @@ Só chega aqui texto de chunks que o utilizador pode ler por grupo.
 """
 
 import logging
+import time
 from dataclasses import dataclass
 from sqlite3 import Connection
 from typing import Literal
 
 from app.auth.principal import Principal
+from app.operations.logging import log_event
 from app.retrieval.access import allowed_chunk_ids
 from app.retrieval.container import Retrieval
 from app.retrieval.fusion import fuse
 from app.store.models import ChunkDetail
 from app.store.repository import get_chunk_details
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("groundvault.retrieval")
 
 SearchMode = Literal["dense", "bm25", "hybrid"]
 RERANKER_UNAVAILABLE_WARNING = "reranker_unavailable"
@@ -36,6 +38,9 @@ class SearchHit:
     score: float
     status: str
     version: int
+    # Texto completo do chunk. Só é usado internamente (prompt e verificação); a API
+    # expõe apenas o excerto.
+    text: str = ""
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,7 @@ class SearchOutcome:
     reranked: bool
     warnings: list[str]
     hits: list[SearchHit]
+    rerank_seconds: float = 0.0
 
 
 def run_search(
@@ -76,9 +82,17 @@ def run_search(
     details = get_chunk_details(conn, [chunk_id for chunk_id, _ in ranked])
     ranked = [(chunk_id, score) for chunk_id, score in ranked if chunk_id in details]
 
+    rerank_started = time.perf_counter()
     ranked, reranked, warnings = _apply_reranker(retrieval, query, ranked, details)
+    rerank_seconds = time.perf_counter() - rerank_started
     hits = [_hit(details[chunk_id], score) for chunk_id, score in ranked[:top_k]]
-    return SearchOutcome(mode=mode, reranked=reranked, warnings=warnings, hits=hits)
+    return SearchOutcome(
+        mode=mode,
+        reranked=reranked,
+        warnings=warnings,
+        hits=hits,
+        rerank_seconds=rerank_seconds,
+    )
 
 
 def _dense_candidates(
@@ -146,8 +160,8 @@ def _apply_reranker(
     try:
         texts = [details[chunk_id].text for chunk_id, _ in ranked]
         scores = retrieval.reranker.score(query, texts)
-    except Exception:  # um reranker que falha não pode derrubar a pesquisa
-        logger.exception("Falha no reranker; a devolver a ordem de fusão.")
+    except Exception as exc:  # um reranker que falha não pode derrubar a pesquisa
+        log_event(logger, "reranker_failed", error_type=type(exc).__name__)
         return ranked, False, [RERANKER_FAILED_WARNING]
     order = sorted(range(len(ranked)), key=lambda index: (-scores[index], index))
     return [ranked[index] for index in order], True, []
@@ -164,6 +178,7 @@ def _hit(detail: ChunkDetail, score: float) -> SearchHit:
         score=score,
         status=detail.status,
         version=detail.version,
+        text=detail.text,
     )
 
 

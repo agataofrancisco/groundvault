@@ -2,14 +2,24 @@
 
 
 class AppError(Exception):
-    """Erro esperado da aplicação. `code` é estável e pode ser usado por clientes."""
+    """Erro esperado da aplicação. `code` é estável e pode ser usado por clientes.
+
+    `details` são campos extra (sem segredos nem conteúdo de documentos) incluídos na resposta.
+    """
 
     status_code: int = 400
     code: str = "bad_request"
 
-    def __init__(self, message: str, code: str | None = None, status_code: int | None = None):
+    def __init__(
+        self,
+        message: str,
+        code: str | None = None,
+        status_code: int | None = None,
+        details: dict[str, object] | None = None,
+    ):
         super().__init__(message)
         self.message = message
+        self.details: dict[str, object] = dict(details or {})
         if code is not None:
             self.code = code
         if status_code is not None:
@@ -33,3 +43,10 @@ class NotFoundError(AppError):
 
 class IngestionError(AppError):
     """Falha na validação ou extracção de um upload. Nada é indexado nestes casos."""
+
+
+class LlmUnavailableError(AppError):
+    """O provider de LLM falhou após as tentativas. Nunca se devolve resposta inventada."""
+
+    status_code = 503
+    code = "llm_unavailable"

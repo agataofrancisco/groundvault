@@ -108,6 +108,15 @@ class DenseIndex:
         with self._lock:
             return int(self._collection(tenant_id).count())
 
+    def ping(self) -> bool:
+        """Verifica que o Chroma local responde (usado pelo /health). Nunca levanta erro."""
+        try:
+            with self._lock:
+                self._client.heartbeat()
+        except Exception:  # o health reporta 'error' em vez de falhar
+            return False
+        return True
+
     def search(
         self,
         tenant_id: str,
