@@ -211,7 +211,9 @@ def list_indexable_chunks(
     if not include_superseded:
         sql += " AND d.status = ?"
         params.append(DOCUMENT_STATUS_INDEXED)
-    sql += " ORDER BY c.document_id, c.ordinal"
+    # Ordem estável pela identidade lógica, e não pelo id aleatório do documento: os empates de
+    # BM25 desempatam sempre da mesma forma, por isso a avaliação é reproduzível entre execuções.
+    sql += " ORDER BY d.logical_id, d.version, c.ordinal"
     rows = conn.execute(sql, params).fetchall()
     return [
         IndexableChunk(
