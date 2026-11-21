@@ -3,7 +3,7 @@
 ## 1. Fundações do projecto
 
 - [x] 1.1 Criar a estrutura `backend/app/{api,auth,ingestion,retrieval,answering,store}`, `backend/tests`, `eval/`, `data/demo/`, `docs/learn/` e `frontend/`; verificar com `git status` que os ficheiros base existem
-- [ ] 1.2 Confirmar na documentação oficial e fixar versões de FastAPI, Pydantic v2, ChromaDB, rank-bm25, pypdf, httpx, PyJWT, pytest e Ruff em `backend/pyproject.toml`; verificar que `pip install -e backend[dev]` termina sem erros num venv limpo
+- [x] 1.2 Confirmar na documentação oficial e fixar versões de FastAPI, Pydantic v2, ChromaDB, rank-bm25, pypdf, httpx, PyJWT, pytest e Ruff em `backend/pyproject.toml`; verificar que `pip install -e backend[dev]` termina sem erros num venv limpo
 - [ ] 1.3 Implementar a configuração (`Settings` Pydantic com `DEMO_MODE`, limites, caminhos, LLM, thresholds) e `.env.example`; verificar com teste que `DEMO_MODE=false` sem `LLM_API_KEY` falha ao arrancar
 - [x] 1.4 Configurar Ruff e pytest e criar `GET /health` mínimo; verificar que `ruff check` e `pytest` passam e que `uvicorn` responde `200` em `/health`
 - [x] 1.5 Escrever `docs/learn/00-visao-geral.md` (mapa do pipeline com diagrama Mermaid e o percurso de um pedido); verificar que o diagrama corresponde aos módulos criados
@@ -21,21 +21,21 @@
 - [x] 3.3 Implementar o chunking estrutural (títulos Markdown, secções numeradas, fallback por parágrafos) com tamanho e sobreposição; verificar com teste de que os offsets reproduzem exactamente o texto do chunk e de que as secções longas mantêm o título
 - [x] 3.4 Implementar deduplicação por checksum, versões (`logical_id`, `superseded`) e eliminação idempotente; verificar com testes de upload repetido, nova versão e delete duplo (404)
 - [x] 3.5 Expor `POST /documents`, `GET /documents` e `DELETE /documents/{id}` com autorização; verificar com testes de API (membro recebe 403 no upload, admin de outro tenant recebe 404)
-- [ ] 3.6 Escrever `docs/learn/01-ingestao-e-chunking.md`; verificar que os exemplos de entrada e saída são gerados a partir de um documento real do corpus demo
+- [x] 3.6 Escrever `docs/learn/01-ingestao-e-chunking.md`; verificar que os exemplos de entrada e saída são gerados a partir de um documento real do corpus demo
 
 ## 4. Corpus sintético e golden set
 
-- [ ] 4.1 Criar o corpus em `data/demo/` (≥20 documentos, 2 tenants, 4+ grupos, versões contraditórias, documento malicioso, um PDF com texto) com o manifesto `corpus.yaml`; verificar que o script `seed` indexa todos sem erros
-- [ ] 4.2 Escrever `eval/golden.jsonl` (≥60 perguntas nas 6 categorias, com `relevant_chunk_keys` estáveis) e o validador de schema; verificar que o validador detecta uma chave inexistente numa linha de teste
+- [x] 4.1 Criar o corpus em `data/demo/` (≥20 documentos, 2 tenants, 4+ grupos, versões contraditórias, documento malicioso, um PDF com texto) com o manifesto `corpus.yaml`; verificar que o script `seed` indexa todos sem erros
+- [x] 4.2 Escrever `eval/golden.jsonl` (≥60 perguntas nas 6 categorias, com `relevant_chunk_keys` estáveis) e o validador de schema; verificar que o validador detecta uma chave inexistente numa linha de teste
 
 ## 5. Pesquisa
 
-- [ ] 5.1 Implementar os backends de embeddings (hash-fallback determinístico e sentence-transformers lazy) atrás de uma interface comum; verificar com teste de determinismo e norma L2 = 1
-- [ ] 5.2 Implementar o índice denso Chroma (upsert/delete por `document_id`, filtro `where` com `grp_*`) e a revalidação pós-consulta; verificar com teste de integração contra o Chroma real em directório temporário
-- [ ] 5.3 Implementar o BM25 por `(tenant, grupos)` com cache LRU e invalidação; verificar com testes de ranking esperado num mini-corpus e de que um chunk proibido nunca entra no índice
-- [ ] 5.4 Implementar a fusão RRF e o reranker opcional com sinalização `reranked`; verificar com testes de deduplicação e ordem por posições e de fallback sem reranker
-- [ ] 5.5 Expor `POST /search` com `mode`/`top_k`/`include_superseded`; verificar com testes de API dos três modos, modo inválido (422) e versões
-- [ ] 5.6 Escrever `docs/learn/02-embeddings-e-chroma.md`, `03-bm25.md` e `04-fusao-rrf-e-reranking.md` (com um exemplo numérico de RRF calculado à mão e confirmado por teste); verificar que o exemplo numérico coincide com o output do teste
+- [x] 5.1 Implementar os backends de embeddings (hash-fallback determinístico e sentence-transformers lazy) atrás de uma interface comum; verificar com teste de determinismo e norma L2 = 1
+- [x] 5.2 Implementar o índice denso Chroma (upsert/delete por `document_id`, filtro `where` com `grp_*`) e a revalidação pós-consulta; verificar com teste de integração contra o Chroma real em directório temporário
+- [x] 5.3 Implementar o BM25 por `(tenant, grupos)` com cache LRU e invalidação; verificar com testes de ranking esperado num mini-corpus e de que um chunk proibido nunca entra no índice
+- [x] 5.4 Implementar a fusão RRF e o reranker opcional com sinalização `reranked`; verificar com testes de deduplicação e ordem por posições e de fallback sem reranker
+- [x] 5.5 Expor `POST /search` com `mode`/`top_k`/`include_superseded`; verificar com testes de API dos três modos, modo inválido (422) e versões
+- [x] 5.6 Escrever `docs/learn/02-embeddings-e-chroma.md`, `03-bm25.md` e `04-fusao-rrf-e-reranking.md` (com um exemplo numérico de RRF calculado à mão e confirmado por teste); verificar que o exemplo numérico coincide com o output do teste
 
 ## 6. Resposta fundamentada
 

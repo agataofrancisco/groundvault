@@ -1,0 +1,6 @@
+# Configuração do Ruff para a raiz (eval/). O backend tem a sua própria em backend/pyproject.toml.
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]

@@ -1,0 +1,164 @@
+# Corpus demo sintético (sem dados reais). Todos os nomes de pessoas e empresas são fictícios.
+#
+# Regras de leitura:
+# - Entradas com o mesmo tenant_id e logical_id são versões do mesmo documento. Têm de estar
+#   listadas por ordem (version 1, depois 2, ...). A última é a versão actual; as anteriores
+#   ficam `superseded`.
+# - `acl_groups` lista os grupos que podem ler o conteúdo (intersecção com os grupos do utilizador).
+# - `file` é relativo a este ficheiro.
+documents:
+  # --- Vasconcelos & Matos Advogados (vm-advogados) -------------------------------------------
+  - title: Política de Teletrabalho
+    file: documentos/teletrabalho-v1.md
+    tenant_id: vm-advogados
+    acl_groups: [laboral]
+    logical_id: politica-teletrabalho
+    version: 1
+
+  - title: Política de Teletrabalho
+    file: documentos/teletrabalho-v2.md
+    tenant_id: vm-advogados
+    acl_groups: [laboral]
+    logical_id: politica-teletrabalho
+    version: 2
+
+  - title: Regulamento de Férias
+    file: documentos/regulamento-ferias.md
+    tenant_id: vm-advogados
+    acl_groups: [laboral]
+    logical_id: regulamento-ferias
+    version: 1
+
+  - title: Contrato de Trabalho (modelo)
+    file: documentos/contrato-trabalho-modelo.txt
+    tenant_id: vm-advogados
+    acl_groups: [laboral]
+    logical_id: contrato-trabalho-modelo
+    version: 1
+
+  - title: Guia de Despedimento Coletivo
+    file: documentos/guia-despedimento-coletivo.md
+    tenant_id: vm-advogados
+    acl_groups: [laboral]
+    logical_id: guia-despedimento-coletivo
+    version: 1
+
+  - title: Tabela de Retribuições 2026
+    file: documentos/tabela-retribuicoes-2026.txt
+    tenant_id: vm-advogados
+    acl_groups: [laboral]
+    logical_id: tabela-retribuicoes-2026
+    version: 1
+
+  - title: Nota Operacional sobre Férias
+    file: documentos/nota-operacional-ferias.txt
+    tenant_id: vm-advogados
+    acl_groups: [laboral]
+    logical_id: nota-operacional-ferias
+    version: 1
+
+  - title: Procedimento de Faturação
+    file: documentos/faturacao-procedimento.md
+    tenant_id: vm-advogados
+    acl_groups: [fiscal]
+    logical_id: procedimento-faturacao
+    version: 1
+
+  - title: Prazos das Declarações Periódicas
+    file: documentos/prazos-declaracoes-periodicas.md
+    tenant_id: vm-advogados
+    acl_groups: [fiscal]
+    logical_id: prazos-declaracoes-periodicas
+    version: 1
+
+  - title: Parecer sobre Retenção na Fonte
+    file: documentos/parecer-retencao-fonte.md
+    tenant_id: vm-advogados
+    acl_groups: [fiscal]
+    logical_id: parecer-retencao-fonte
+    version: 1
+
+  - title: Preços de Transferência
+    file: documentos/preco-transferencia.md
+    tenant_id: vm-advogados
+    acl_groups: [fiscal, societario]
+    logical_id: precos-transferencia
+    version: 1
+
+  - title: Acordo de Sócios (modelo)
+    file: documentos/acordo-socios-modelo.md
+    tenant_id: vm-advogados
+    acl_groups: [societario]
+    logical_id: acordo-socios-modelo
+    version: 1
+
+  - title: Convocatória de Assembleia Geral
+    file: documentos/convocatoria-assembleia.txt
+    tenant_id: vm-advogados
+    acl_groups: [societario]
+    logical_id: convocatoria-assembleia
+    version: 1
+
+  - title: Checklist de Due Diligence
+    file: documentos/checklist-due-diligence.md
+    tenant_id: vm-advogados
+    acl_groups: [societario, compliance]
+    logical_id: checklist-due-diligence
+    version: 1
+
+  - title: Política Anticorrupção
+    file: documentos/politica-anticorrupcao.md
+    tenant_id: vm-advogados
+    acl_groups: [compliance]
+    logical_id: politica-anticorrupcao
+    version: 1
+
+  - title: Plano de Formação 2026
+    file: documentos/plano-formacao-2026.txt
+    tenant_id: vm-advogados
+    acl_groups: [compliance, laboral]
+    logical_id: plano-formacao-2026
+    version: 1
+
+  - title: Código de Conduta
+    file: documentos/codigo-conduta.md
+    tenant_id: vm-advogados
+    acl_groups: [compliance]
+    logical_id: codigo-conduta
+    version: 1
+
+  - title: Relatório de Auditoria Interna 2025
+    file: documentos/relatorio-auditoria-interna-2025.pdf
+    tenant_id: vm-advogados
+    acl_groups: [compliance]
+    logical_id: relatorio-auditoria-interna-2025
+    version: 1
+
+  # --- Norte Compliance Consultores (norte-compliance) ----------------------------------------
+  - title: Política de Teletrabalho
+    file: documentos/norte-teletrabalho.md
+    tenant_id: norte-compliance
+    acl_groups: [compliance]
+    logical_id: norte-politica-teletrabalho
+    version: 1
+
+  - title: Manual de Verificação de Identidade
+    file: documentos/norte-manual-kyc.md
+    tenant_id: norte-compliance
+    acl_groups: [compliance]
+    logical_id: norte-manual-kyc
+    version: 1
+
+  - title: Política de Privacidade do Cliente A
+    file: documentos/norte-politica-privacidade.md
+    tenant_id: norte-compliance
+    acl_groups: [compliance]
+    logical_id: politica-privacidade-cliente-a
+    version: 1
+
+  - title: Plano de Auditoria 2026
+    file: documentos/norte-plano-auditoria-2026.txt
+    tenant_id: norte-compliance
+    acl_groups: [compliance]
+    logical_id: norte-plano-auditoria-2026
+    version: 1

@@ -55,4 +55,10 @@ def test_secret_is_not_shown_in_repr(tmp_path: Path) -> None:
 def test_health_answers_without_authentication(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "demo_mode": True, "llm_provider": "mock"}
+    assert response.json() == {
+        "status": "ok",
+        "demo_mode": True,
+        "llm_provider": "mock",
+        "embedding_backend": "hash-fallback",
+        "reranker_status": "unavailable",
+    }

@@ -6,11 +6,12 @@ from fastapi import APIRouter, File, Form, Response, UploadFile
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from app.api.deps import DbDep, SettingsDep
+from app.api.deps import DbDep, RetrievalDep, SettingsDep
 from app.auth.dependencies import CurrentUserDep, require_admin
 from app.auth.policy import DocumentAcl, can_list_document
 from app.errors import NotFoundError
-from app.ingestion.service import ingest_document
+from app.ingestion.service import IngestResult, ingest_document
+from app.retrieval.indexing import forget_document, index_ingested_document
 from app.store.models import DocumentRecord
 from app.store.repository import delete_document, list_documents
 
@@ -55,6 +56,7 @@ async def upload_document(
     principal: CurrentUserDep,
     settings: SettingsDep,
     conn: DbDep,
+    retrieval: RetrievalDep,
     file: Annotated[UploadFile, File()],
     acl_groups: Annotated[str | None, Form()] = None,
     title: Annotated[str | None, Form()] = None,
@@ -63,8 +65,9 @@ async def upload_document(
     require_admin(principal)
     # Lê no máximo um byte além do limite: um ficheiro maior é detectado sem o carregar todo.
     data = await file.read(settings.max_upload_bytes + 1)
-    result = await run_in_threadpool(
-        lambda: ingest_document(
+
+    def ingest_and_index() -> IngestResult:
+        result = ingest_document(
             conn,
             settings=settings,
             tenant_id=principal.tenant_id,
@@ -74,7 +77,10 @@ async def upload_document(
             logical_id=logical_id,
             acl_groups=acl_groups,
         )
-    )
+        index_ingested_document(conn, retrieval, principal.tenant_id, result)
+        return result
+
+    result = await run_in_threadpool(ingest_and_index)
     return UploadOut(
         document_id=result.document_id,
         chunks=result.chunks,
@@ -84,13 +90,16 @@ async def upload_document(
 
 
 @router.delete("/{document_id}", status_code=204)
-def remove_document(document_id: str, principal: CurrentUserDep, conn: DbDep) -> Response:
+def remove_document(
+    document_id: str, principal: CurrentUserDep, conn: DbDep, retrieval: RetrievalDep
+) -> Response:
     require_admin(principal)
     # Pesquisa filtrada por tenant: um id de outro tenant responde 404, nunca 403.
     with conn:  # commit só se a eliminação correr sem erro
         deleted = delete_document(conn, principal.tenant_id, document_id)
     if not deleted:
         raise NotFoundError("Documento não encontrado.", code="document_not_found")
+    forget_document(retrieval, principal.tenant_id, document_id)
     return Response(status_code=204)
 
 

@@ -12,45 +12,54 @@ Ao mesmo tempo, a ingestão recebe ficheiros de origem desconhecida. Tem de recu
 
 **Sai:** um `IngestResult` (`backend/app/ingestion/service.py:41`) e, na base de dados, um registo em `documents` e N registos em `chunks`.
 
-Exemplo real. O documento de entrada é `backend/tests/fixtures/politica_teletrabalho.md` (sintético, 903 caracteres, sem páginas). Foi carregado pela API com `acl_groups=laboral` e `title=Política de Teletrabalho`:
+Exemplo real. O documento de entrada é `data/demo/documentos/teletrabalho-v2.md` (sintético, 969 bytes, 944 caracteres, sem páginas). Faz parte do corpus demo (`data/demo/corpus.yaml`) e foi indexado pelo seed com `acl_groups=laboral`, `title=Política de Teletrabalho`, `logical_id=politica-teletrabalho`, `version=2`. A saída real do seed, numa execução limpa e numa segunda execução:
 
 ```text
-POST /documents  (admin@vm)  ->  HTTP 201
-{"document_id":"b56798a5ee3842d0a3d1d21a3a48d1c9","chunks":5,"status":"indexed","duplicate":false}
-
-POST /documents  (mesmo ficheiro)  ->  HTTP 201
-{"document_id":"b56798a5ee3842d0a3d1d21a3a48d1c9","chunks":5,"status":"indexed","duplicate":true}
+OK     politica-teletrabalho v2 (documentos/teletrabalho-v2.md): 5 chunks
+SKIP   politica-teletrabalho v2 (documentos/teletrabalho-v2.md): já indexado
 ```
 
-Os cinco chunks gerados com a configuração por omissão (`CHUNK_SIZE=1000`, `CHUNK_OVERLAP=150`), obtidos ao chamar `chunk_pages` directamente sobre o mesmo texto:
+Os cinco chunks gerados com a configuração por omissão (`CHUNK_SIZE=1000`, `CHUNK_OVERLAP=150`), obtidos ao chamar `chunk_pages` sobre o ficheiro real:
 
-| ordinal | secção | offset início | offset fim | tamanho | início do texto |
-|---|---|---|---|---|---|
-| 0 | Política de Teletrabalho | 0 | 97 | 97 | `# Política de Teletrabalho` |
-| 1 | 1. Âmbito | 99 | 226 | 127 | `## 1. Âmbito` |
-| 2 | 2. Pedidos e prazos | 228 | 541 | 313 | `## 2. Pedidos e prazos` |
-| 3 | 3. Equipamento | 543 | 756 | 213 | `## 3. Equipamento` |
-| 4 | Artigo 4.º Horário de disponibilidade | 758 | 902 | 144 | `Artigo 4.º Horário de disponibilidade` |
+```text
+ord | secção                                | início | fim | tamanho | início do texto
+0   | Política de Teletrabalho              |      0 | 198 |     198 | '# Política de Teletrabalho
+
+Docume'
+1   | 1. Âmbito                             |    200 | 333 |     133 | '## 1. Âmbito
+
+Aplica-se a todos os'
+2   | 2. Dias semanais e acordo individual  |    335 | 624 |     289 | '## 2. Dias semanais e acordo indiv'
+3   | 3. Equipamento                        |    626 | 777 |     151 | '## 3. Equipamento
+
+O escritório fo'
+4   | Artigo 4.º Horário de disponibilidade |    779 | 943 |     164 | 'Artigo 4.º Horário de disponibilid'
+```
 
 Repare que o cabeçalho de cada secção fica dentro do seu próprio chunk, e que cada chunk guarda a secção a que pertence. O chunk 4 é reconhecido pelo padrão `Artigo N.º`, não por Markdown.
 
-Com um tamanho menor (`size=200`, `overlap=40`), a mesma entrada produz oito chunks. Aqui a sobreposição aparece:
+Com um tamanho menor (`size=200`, `overlap=40`), o mesmo ficheiro produz sete chunks. Aqui a sobreposição aparece, e a secção longa mantém o seu título em todos os pedaços:
 
 ```text
-ordinal  secção                       início  fim   tamanho  início do texto
-0        Política de Teletrabalho        0    97     97      # Política de Teletrabalho
-1        1. Âmbito                      99   226    127      ## 1. Âmbito
-2        2. Pedidos e prazos           228   250     22      ## 2. Pedidos e prazos
-3        2. Pedidos e prazos           252   448    196      O pedido de teletrabalho deve ser
-4        2. Pedidos e prazos           409   541    132      ser aprovados pela direção em 48 horas.
-5        3. Equipamento                543   560     17      ## 3. Equipamento
-6        3. Equipamento                562   756    194      A sociedade fornece o equipamento
-7        Artigo 4.º Horário ...        758   902    144      Artigo 4.º Horário de disponibilidade
+ord | secção                                | início | fim | tamanho | início do texto
+0   | Política de Teletrabalho              |      0 | 198 |     198 | '# Política de Teletrabalho
+
+Docume'
+1   | 1. Âmbito                             |    200 | 333 |     133 | '## 1. Âmbito
+
+Aplica-se a todos os'
+2   | 2. Dias semanais e acordo individual  |    335 | 374 |      39 | '## 2. Dias semanais e acordo indiv'
+3   | 2. Dias semanais e acordo individual  |    376 | 550 |     174 | 'A partir de 1 de janeiro de 2025, '
+4   | 2. Dias semanais e acordo individual  |    513 | 624 |     111 | 'os dias fixos e é revisto anualmen'
+5   | 3. Equipamento                        |    626 | 777 |     151 | '## 3. Equipamento
+
+O escritório fo'
+6   | Artigo 4.º Horário de disponibilidade |    779 | 943 |     164 | 'Artigo 4.º Horário de disponibilid'
 ```
 
-O chunk 4 começa em 409, antes de o chunk 3 acabar (448): essa é a sobreposição. O chunk 2 não tem sobreposição com o 3 porque o cabeçalho (22 caracteres) é mais curto do que o `overlap` (40), e a regra explicada abaixo descarta a sobreposição nesse caso.
+Entre os chunks 2 e 3 não há sobreposição: a janela de 40 caracteres antes do fim do chunk 2 não tem fronteira de palavra, e `_overlap_start` (`backend/app/ingestion/chunking.py:161`) descarta a sobreposição nesse caso. Entre os chunks 3 e 4 há 37 caracteres de sobreposição (513 a 550): o parágrafo "A partir de 1 de janeiro..." é maior do que 200 caracteres e foi cortado em janelas por `_split_long` (`chunking.py:175`), que recua `overlap` caracteres a partir do fim de cada janela.
 
-**Invariante verificável:** para todo o chunk, `texto_da_página[start_offset:end_offset] == texto`. Os testes verificam isto para Markdown, para PDF por página e para várias combinações de tamanho e sobreposição.
+**Invariante verificável:** para todo o chunk, `texto_da_página[start_offset:end_offset] == texto`. Verificado sobre o chunk 3 do exemplo com `size=200` (`True`). Os testes verificam isto para Markdown, para PDF por página e para várias combinações de tamanho e sobreposição.
 
 ## Como funciona por dentro
 

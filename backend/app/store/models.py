@@ -22,6 +22,32 @@ class DocumentRecord:
 
 
 @dataclass(frozen=True)
+class IndexableChunk:
+    """Chunk com o texto e as permissões necessárias para construir índices (BM25)."""
+
+    chunk_id: str
+    tenant_id: str
+    text: str
+    acl_groups: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ChunkDetail:
+    """Chunk com os metadados de apresentação e a permissão do documento a que pertence."""
+
+    chunk_id: str
+    document_id: str
+    tenant_id: str
+    title: str
+    version: int
+    status: str
+    section: str | None
+    page: int | None
+    text: str
+    acl_groups: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class ChunkRecord:
     id: str
     document_id: str

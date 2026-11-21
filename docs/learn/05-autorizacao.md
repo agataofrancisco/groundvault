@@ -63,9 +63,15 @@ As funções de `policy.py` são puras. É por isso que se testam sem HTTP, sem 
 
 Um modelo de linguagem não tem noção de permissões. Recebe texto e produz texto. Se o texto de um documento restrito estiver no contexto, o modelo pode citá-lo, resumi-lo ou parafraseá-lo, e nenhuma instrução no prompt garante o contrário.
 
-Por isso a regra da especificação é explícita: os chunks candidatos são filtrados por tenant e por grupos **antes do reranking e antes de qualquer texto ser enviado ao modelo**. Quando a pesquisa existir (grupo 5), o filtro aplica-se na consulta ao índice denso e de novo sobre os candidatos, antes do reranker. Um bug no índice não chega ao modelo, porque há uma segunda verificação contra a base de dados.
+Por isso a regra da especificação é explícita: os chunks candidatos são filtrados por tenant e por grupos **antes do reranking e antes de qualquer texto ser enviado ao modelo**. A pesquisa aplica o filtro em três sítios:
 
-Hoje o filtro existe para **documentos**, na listagem e na eliminação. Para **chunks**, o filtro ainda não existe, porque não há pesquisa. Este ponto fica registado como pendente e não como concluído.
+1. **Na consulta ao índice denso.** O `where` do Chroma exige `tenant_id`, `status` e um `grp_<grupo>` do utilizador (`backend/app/retrieval/dense.py:53`).
+2. **Na construção do BM25.** Só entram chunks que `can_read_document` aceita (`backend/app/retrieval/bm25.py:59`).
+3. **Na revalidação contra o SQLite**, depois de cada método e antes da fusão e do reranker (`backend/app/retrieval/access.py:16`, chamado em `backend/app/retrieval/search.py:69`).
+
+Um bug nos dois primeiros não chega ao modelo, porque a terceira camada consulta a fonte de verdade. O teste `test_revalidation_rejects_forbidden_candidate_even_if_index_returned_it` (`backend/tests/test_dense_index.py`) chama a revalidação com um candidato proibido, e `test_search_without_filter_still_cannot_leak_forbidden_chunks` (`backend/tests/test_search_api.py`) substitui a pesquisa densa por uma que devolve todos os chunks: a resposta não contém nenhum chunk fiscal para um membro de `laboral`.
+
+Para **documentos**, o filtro existe na listagem e na eliminação, como antes.
 
 Uma consequência prática: se o modelo recebe uma abstenção, a resposta é "não há informação suficiente" e não "existe um documento de fiscal sobre isto". Quem pergunta não consegue distinguir "não existe" de "não tem acesso", o que é o comportamento desejado.
 
@@ -78,22 +84,26 @@ Há duas respostas de negação e cada uma tem uma razão.
 
 A ordem é o que torna isto coerente. Se a verificação de papel viesse depois da pesquisa, um membro poderia distinguir "não existe" (404) de "existe mas não sou admin" (403) e sondar a base de dados.
 
-## O side channel do IDF (desenho planeado, não implementado)
+## O side channel do IDF (implementado e testado)
 
-Esta secção descreve um risco do **desenho de pesquisa BM25** que ainda não existe no código. Está aqui porque é uma decisão de arquitectura, e porque o teste que a cobre está previsto no grupo 5.3.
+O BM25 pontua um termo com base na frequência inversa de documentos (IDF). Se as estatísticas forem calculadas sobre **todos** os documentos do tenant, incluindo os que o utilizador não pode ler, a pontuação de um documento permitido depende de quantos documentos proibidos contêm o termo. Isso é um canal lateral: quem compara pontuações fica a saber que existem documentos proibidos com aquele termo.
 
-O BM25 pontua um termo com base na frequência inversa de documentos (IDF). Num índice **global** pós-filtrado, as estatísticas são calculadas sobre todos os documentos, incluindo os que o utilizador não pode ver. Isso cria um canal lateral: a pontuação de um documento permitido depende de quantos documentos proibidos contêm o termo.
+Números reais, calculados sobre o corpus demo com a mesma fórmula do `rank_bm25` (ver `docs/learn/03-bm25.md`). O utilizador é `ana@vm` (grupo `laboral`):
 
-Exemplo ilustrativo, com cálculo feito fora do código:
+| termo | IDF com índice global (N = 59) | IDF no índice de `ana@vm` (N = 26) |
+|---|---|---|
+| dias | 1,439217 (df = 11) | 0,955511 (df = 7) |
+| semana | 3,663562 (df = 1) | 2,833213 (df = 1) |
 
-- Índice global com N = 10 documentos. O termo `rescisão` aparece só no documento que o utilizador pode ver (df = 1). IDF = ln(1 + (10 − 1 + 0,5) / (1 + 0,5)) ≈ **1,99**.
-- Dois documentos de outro grupo passam a conter `rescisão` (df = 3). IDF = ln(1 + (10 − 3 + 0,5) / (3 + 0,5)) ≈ **1,15**.
+A diferença de df para "dias" (11 − 7 = 4) indica que quatro chunks fora do acesso de `ana` contêm o termo. Com o índice global, a pontuação de qualquer chunk que `ana` pode ler mudaria com esses chunks, mesmo sem ela os ver.
 
-O documento permitido não mudou, mas a sua pontuação desceu. Um utilizador que faça pesquisas repetidas e compare pontuações fica a saber que existem documentos proibidos com aquele termo. Isto é uma fuga de informação sobre conteúdo a que não tem acesso.
+A decisão implementada (D3 em `design.md`) é calcular o BM25 **por conjunto de permissões**. `Bm25Cache` (`backend/app/retrieval/bm25.py:66`) indexa, por `(tenant_id, frozenset(grupos), include_superseded)`, só os chunks que `can_read_document` aceita (`bm25.py:59`). A cache é invalidada por tenant em cada upload ou remoção (`bm25.py:96`, chamado por `backend/app/retrieval/indexing.py`).
 
-A decisão de desenho (D3 em `design.md`) é calcular o BM25 **por conjunto de permissões**: um índice por `(tenant_id, frozenset(grupos))`, construído só com chunks autorizados. Assim o IDF só depende de documentos que o utilizador pode ver. A cache é invalidada em qualquer upload ou eliminação no tenant.
+Testes que o cobrem:
 
-O teste previsto é `chunk proibido nunca entra no índice` (tarefa 5.3). Ainda não existe.
+- `test_forbidden_chunk_never_enters_the_index` (`backend/tests/test_bm25.py`): o chunk proibido não está no índice e não é devolvido.
+- `test_index_size_depends_only_on_readable_chunks` (`backend/tests/test_bm25.py`): N e df contam só o legível.
+- `test_uploaded_document_becomes_searchable_and_delete_removes_it` (`backend/tests/test_search_api.py`): a cache não fica desactualizada depois de um upload ou de uma remoção.
 
 ## Porquê esta escolha
 
@@ -103,7 +113,7 @@ O teste previsto é `chunk proibido nunca entra no índice` (tarefa 5.3). Ainda 
 
 ## Alternativas
 
-- **Pós-filtro sobre um índice global.** Mais simples, mas tem o side channel do IDF e devolve menos de k resultados úteis quando muitos são filtrados. Rejeitada.
+- **Pós-filtro sobre um índice global.** Mais simples, mas tem o side channel do IDF e devolve menos de k resultados úteis quando muitos são filtrados. Rejeitada e não implementada.
 - **Pedir ao modelo para não revelar documentos restritos.** Não é uma garantia. Depende do modelo cumprir e pode falhar com prompt injection. Rejeitada como controlo primário; fica como defesa adicional.
 - **Um índice por tenant e por grupo, físico.** Isolamento mais forte, mas explode em número de índices e duplica chunks. Adiado para quando houver escala.
 - **403 em todos os casos.** Mais simples de explicar, mas confirma a existência de documentos de outro tenant. Rejeitada para cross-tenant.
@@ -126,10 +136,15 @@ O teste previsto é `chunk proibido nunca entra no índice` (tarefa 5.3). Ainda 
 | Utilizador de outro tenant a listar | lista vazia | `test_documents_api.py::test_other_tenant_sees_nothing_from_vm` |
 | Admin sem o grupo do documento | gere, mas não lê o conteúdo | `test_policy.py::test_admin_without_group_manages_but_cannot_read_content` |
 | Documento sem grupos | ninguém lê; o admin gere | `test_policy.py::test_document_without_groups_is_readable_by_nobody_but_manageable_by_admin` |
+| Membro de `laboral` pesquisa termos fiscais (dense, bm25, hybrid) | nenhum chunk fiscal | `test_search_api.py::test_member_of_laboral_never_gets_fiscal_chunks` |
+| Admin sem o grupo do conteúdo pesquisa | nenhum chunk desse grupo | `test_search_api.py::test_admin_without_the_group_gets_no_content_from_that_group` |
+| Utilizador de `norte-compliance` pesquisa | só documentos do próprio tenant | `test_search_api.py::test_cross_tenant_search_only_reaches_own_tenant` |
+| Filtro do índice removido por completo | a revalidação trava o vazamento | `test_search_api.py::test_search_without_filter_still_cannot_leak_forbidden_chunks` |
+| Chunk proibido pedido à revalidação | removido do resultado | `test_dense_index.py::test_revalidation_rejects_forbidden_candidate_even_if_index_returned_it` |
 
 **Um modo de falha que os testes apanharam:** a eliminação não era confirmada na base de dados (sem `commit`), por isso o documento voltava a existir no pedido seguinte. Isto não é uma fuga de autorização, mas mostra que uma operação "bem autorizada" pode falhar em silêncio. O teste `test_admin_deletes_document_then_second_delete_is_404` cobre-o.
 
-**Limitação actual:** a pesquisa ainda não existe, por isso não há teste de chunks cross-group. Os testes de fuga de autorização da avaliação (`eval/run_eval.py`, grupo 8) é que vão cobrir isso.
+**Limitação actual:** os testes de pesquisa cobrem as fugas conhecidas (grupos, tenant, admin sem grupo, filtro removido). A avaliação com o golden set (`eval/golden.jsonl`, categoria `unauthorized`) ainda não corre o runner; só valida o ficheiro. O runner que faz de fuga um erro bloqueante é o grupo 8.
 
 ## Perguntas de entrevista
 
@@ -146,4 +161,4 @@ Quando as estatísticas do BM25 são calculadas sobre documentos que o utilizado
 Não. Pode gerir tudo no seu tenant (ver títulos, eliminar), mas o conteúdo só lhe chega se partilhar o grupo. Separar "gerir" de "ler" é menor privilégio, e é crítico num RAG: a regra de leitura é a que decide que texto entra no contexto do modelo.
 
 **Como sabe que o filtro do índice não é a única barreira?**
-A especificação prevê uma revalidação contra a base de dados, depois da consulta e antes do reranker. Assim, um bug no filtro do índice ainda deixa a base de dados como barreira. Esta segunda camada faz parte do grupo 5.2 e ainda não está implementada.
+A revalidação contra a base de dados acontece depois de cada método de pesquisa e antes da fusão e do reranker (`backend/app/retrieval/access.py:16`). Assim, um bug no filtro do índice ainda deixa a base de dados como barreira. O teste `test_revalidation_rejects_forbidden_candidate_even_if_index_returned_it` simula esse bug.

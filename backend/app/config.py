@@ -6,6 +6,7 @@ Ver `.env.example` para a lista completa e os valores por omissão.
 from functools import lru_cache
 from pathlib import Path
 from secrets import token_urlsafe
+from typing import Literal
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -30,6 +31,18 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data/runtime")
     chunk_size: int = Field(default=1000, ge=50)
     chunk_overlap: int = Field(default=150, ge=0)
+    embedding_backend: Literal["hash", "sentence-transformers"] = "hash"
+    embedding_model: str = Field(
+        default="intfloat/multilingual-e5-small", min_length=1, max_length=200
+    )
+    embedding_dim: int = Field(default=384, ge=8, le=4096)
+    rrf_k: int = Field(default=60, ge=1, le=10_000)
+    candidate_k: int = Field(default=20, ge=1, le=200)
+    reranker_backend: Literal["none", "cross-encoder"] = "cross-encoder"
+    reranker_model: str = Field(
+        default="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", min_length=1, max_length=200
+    )
+    bm25_cache_size: int = Field(default=32, ge=1, le=1024)
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "Settings":
@@ -57,6 +70,10 @@ class Settings(BaseSettings):
     @property
     def database_path(self) -> Path:
         return self.data_dir / "groundvault.sqlite"
+
+    @property
+    def chroma_path(self) -> Path:
+        return self.data_dir / "chroma"
 
     @property
     def llm_provider(self) -> str:

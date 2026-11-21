@@ -7,8 +7,10 @@ from collections.abc import Iterable, Sequence
 from app.store.models import (
     DOCUMENT_STATUS_INDEXED,
     DOCUMENT_STATUS_SUPERSEDED,
+    ChunkDetail,
     ChunkRecord,
     DocumentRecord,
+    IndexableChunk,
 )
 
 
@@ -182,3 +184,77 @@ def list_chunks(conn: sqlite3.Connection, document_id: str) -> Sequence[ChunkRec
         )
         for row in rows
     ]
+
+
+def find_any_by_checksum(
+    conn: sqlite3.Connection, tenant_id: str, checksum: str
+) -> DocumentRecord | None:
+    """Procura por conteúdo idêntico em qualquer estado (usado pelo seed para ser idempotente)."""
+    row = conn.execute(
+        _SELECT_WITH_COUNT + " WHERE d.tenant_id = ? AND d.checksum = ? ORDER BY d.version DESC",
+        (tenant_id, checksum),
+    ).fetchone()
+    return _document_from_row(row) if row is not None else None
+
+
+def list_indexable_chunks(
+    conn: sqlite3.Connection, tenant_id: str, include_superseded: bool
+) -> list[IndexableChunk]:
+    sql = """
+        SELECT c.id AS chunk_id, c.tenant_id AS tenant_id, c.text AS text,
+               d.acl_groups AS acl_groups
+        FROM chunks c
+        JOIN documents d ON d.id = c.document_id
+        WHERE c.tenant_id = ?
+    """
+    params: list[object] = [tenant_id]
+    if not include_superseded:
+        sql += " AND d.status = ?"
+        params.append(DOCUMENT_STATUS_INDEXED)
+    sql += " ORDER BY c.document_id, c.ordinal"
+    rows = conn.execute(sql, params).fetchall()
+    return [
+        IndexableChunk(
+            chunk_id=str(row["chunk_id"]),
+            tenant_id=str(row["tenant_id"]),
+            text=str(row["text"]),
+            acl_groups=parse_groups(row["acl_groups"]),
+        )
+        for row in rows
+    ]
+
+
+def get_chunk_details(conn: sqlite3.Connection, chunk_ids: Sequence[str]) -> dict[str, ChunkDetail]:
+    """Detalhes de chunks por id, sem filtro de tenant: quem chama tem de revalidar a permissão."""
+    unique = list(dict.fromkeys(chunk_ids))
+    if not unique:
+        return {}
+    placeholders = ",".join("?" * len(unique))
+    rows = conn.execute(
+        f"""
+        SELECT c.id AS chunk_id, c.document_id AS document_id, c.tenant_id AS tenant_id,
+               c.section AS section, c.page AS page, c.text AS text,
+               d.title AS title, d.version AS version, d.status AS status,
+               d.acl_groups AS acl_groups
+        FROM chunks c
+        JOIN documents d ON d.id = c.document_id
+        WHERE c.id IN ({placeholders})
+        """,
+        unique,
+    ).fetchall()
+    details = (
+        ChunkDetail(
+            chunk_id=str(row["chunk_id"]),
+            document_id=str(row["document_id"]),
+            tenant_id=str(row["tenant_id"]),
+            title=str(row["title"]),
+            version=int(row["version"]),
+            status=str(row["status"]),
+            section=row["section"] if isinstance(row["section"], str) else None,
+            page=int(row["page"]) if isinstance(row["page"], int) else None,
+            text=str(row["text"]),
+            acl_groups=parse_groups(row["acl_groups"]),
+        )
+        for row in rows
+    )
+    return {detail.chunk_id: detail for detail in details}

@@ -43,6 +43,8 @@ class IngestResult:
     chunks: int
     status: str
     duplicate: bool
+    version: int = 1
+    superseded_document_id: str | None = None
 
 
 def ingest_document(
@@ -70,6 +72,7 @@ def ingest_document(
             chunks=existing.chunk_count,
             status=existing.status,
             duplicate=True,
+            version=existing.version,
         )
 
     drafts = chunk_pages(
@@ -85,12 +88,14 @@ def ingest_document(
     document_id = _new_id()
     created_at = (now or datetime.now(UTC)).isoformat()
 
+    superseded_id: str | None = None
     with conn:
         current = find_current_by_logical_id(conn, tenant_id, logical)
         version = 1
         if current is not None:
             mark_superseded(conn, current.id)
             version = current.version + 1
+            superseded_id = current.id
 
         insert_document(
             conn,
@@ -133,6 +138,8 @@ def ingest_document(
         chunks=len(drafts),
         status=DOCUMENT_STATUS_INDEXED,
         duplicate=False,
+        version=version,
+        superseded_document_id=superseded_id,
     )
 
 
