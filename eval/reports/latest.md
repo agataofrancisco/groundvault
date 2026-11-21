@@ -1,0 +1,84 @@
+# Relatório de avaliação do GroundVault
+
+> **provider: mock.** As métricas de geração medem o pipeline com um provider extractivo determinístico. **Não são a qualidade de um modelo de linguagem real.** Os embeddings são `hash-fallback` (não semânticos) e o reranker está desligado.
+
+## Execução
+
+| Campo | Valor |
+|---|---|
+| Data (UTC) | 2026-11-21T07:16:15+00:00 |
+| Commit | 4de946e |
+| Provider | mock: provider simulado extractivo (sem chamadas de rede) |
+| Embeddings | hash-fallback |
+| Reranker | desactivado (RERANKER_BACKEND=none, não medido) |
+| Perguntas | 75 |
+| Modos | dense, bm25, hybrid |
+| Documentos / chunks indexados | 22 / 77 |
+| SHA-256 do golden set | `e2d5ddc1a4194fdff863bc31485d33148e5a198d3b3dd2d748b85eaf9633a2e8` |
+| SHA-256 do manifesto | `1147bd2e21060266a7192f37730fa8220f54c96366aa2b8bc954180e94993640` |
+| Configuração | `{"answer_context_k": 5, "candidate_k": 20, "chunk_overlap": 150, "chunk_size": 1000, "embedding_dim": 384, "price_per_mtok_usd": 0.0, "rrf_k": 60, "verifier_question_coverage": 0.6, "verifier_supported_threshold": 0.6, "verifier_uncertain_threshold": 0.3}` |
+
+## Resumo por modo
+
+| Modo | recall@5 | MRR | cobertura de citações | precisão de citações | abstenção correcta | falsa abstenção | fugas | p50 pesquisa (ms) | p95 pesquisa (ms) | p50 pipeline (ms) | p95 pipeline (ms) | tokens/pergunta | custo USD/pergunta |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dense | 0.720 | 0.594 | 58.0% | 58.9% | 92.0% | 34.0% | 0 | 12.794 | 26.070 | 16.822 | 33.667 | 276.093 | 0.000000 |
+| bm25 | 0.920 | 0.766 | 70.0% | 50.6% | 92.0% | 22.0% | 0 | 2.751 | 10.261 | 5.308 | 17.046 | 331.787 | 0.000000 |
+| hybrid | 0.810 | 0.694 | 64.0% | 50.0% | 92.0% | 22.0% | 0 | 8.515 | 12.143 | 11.257 | 16.508 | 330.853 | 0.000000 |
+
+## Por categoria: dense
+
+| Categoria | perguntas | recall@5 | MRR | abstenção correcta | falsa abstenção | fugas |
+|---|---|---|---|---|---|---|
+| exact | 16 | 0.938 | 0.867 | n/a | 6.2% | 0 |
+| multi_hop | 12 | 0.750 | 0.750 | n/a | 41.7% | 0 |
+| missing | 12 | n/a | n/a | 83.3% | n/a | 0 |
+| ambiguous | 11 | 0.773 | 0.495 | n/a | 45.5% | 0 |
+| old_version | 11 | 0.318 | 0.129 | n/a | 54.5% | 0 |
+| unauthorized | 13 | n/a | n/a | 100.0% | n/a | 0 |
+
+## Por categoria: bm25
+
+| Categoria | perguntas | recall@5 | MRR | abstenção correcta | falsa abstenção | fugas |
+|---|---|---|---|---|---|---|
+| exact | 16 | 1.000 | 0.877 | n/a | 0.0% | 0 |
+| multi_hop | 12 | 1.000 | 0.917 | n/a | 33.3% | 0 |
+| missing | 12 | n/a | n/a | 83.3% | n/a | 0 |
+| ambiguous | 11 | 0.955 | 0.809 | n/a | 45.5% | 0 |
+| old_version | 11 | 0.682 | 0.399 | n/a | 18.2% | 0 |
+| unauthorized | 13 | n/a | n/a | 100.0% | n/a | 0 |
+
+## Por categoria: hybrid
+
+| Categoria | perguntas | recall@5 | MRR | abstenção correcta | falsa abstenção | fugas |
+|---|---|---|---|---|---|---|
+| exact | 16 | 1.000 | 0.872 | n/a | 0.0% | 0 |
+| multi_hop | 12 | 0.875 | 0.903 | n/a | 33.3% | 0 |
+| missing | 12 | n/a | n/a | 83.3% | n/a | 0 |
+| ambiguous | 11 | 0.864 | 0.702 | n/a | 45.5% | 0 |
+| old_version | 11 | 0.409 | 0.197 | n/a | 18.2% | 0 |
+| unauthorized | 13 | n/a | n/a | 100.0% | n/a | 0 |
+
+## Fugas de autorização
+
+Nenhuma fuga em 75 perguntas × 3 modos. A verificação é independente da pesquisa: reavalia cada chunk devolvido contra o SQLite.
+
+## Não medido
+
+- Qualidade de geração de um LLM real: TODO: medir (exige chave e execução com o provider real).
+- Embeddings semânticos (sentence-transformers) em vez de hash-fallback: TODO: medir.
+- Efeito do reranker cross-encoder na precisão do topo e na latência: TODO: medir.
+- Custo real por pergunta com um provider pago: TODO: medir. O valor acima é 0 USD porque o provider simulado não tem custo.
+- Latência em hardware de produção (esta medição é local, Windows, sem GPU): TODO: medir.
+
+## Método
+
+- **recall@5**: fracção das chaves de secção relevantes presentes nos 5 primeiros resultados (perguntas com resposta esperada).
+- **MRR**: média de 1/posição do primeiro resultado relevante, nos 10 primeiros.
+- **cobertura de citações**: fracção das respostas que citam pelo menos uma chave relevante.
+- **precisão de citações**: citações com chave relevante / citações totais (perguntas com resposta).
+- **abstenção correcta**: perguntas que devem ser recusadas e que devolveram `insufficient_evidence`.
+- **falsa abstenção**: perguntas com resposta esperada que foram recusadas.
+- **fugas**: chunks devolvidos sem permissão pela política ou com chave proibida no golden set.
+- **p50/p95**: percentis por posição de ordem sobre chamadas em processo (sem HTTP).
+- **n/a**: a métrica não tem casos aplicáveis nesse subconjunto (por exemplo, recall numa categoria só de abstenção). **TODO: medir**: não foi medido nesta execução.
