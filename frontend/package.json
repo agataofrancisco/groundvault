@@ -4,9 +4,9 @@
   "private": true,
   "description": "Interface demo do GroundVault (Next.js App Router). Dados sintéticos.",
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "next dev -p 13000",
     "build": "next build",
-    "start": "next start -p 3000"
+    "start": "next start -p 13000"
   },
   "dependencies": {
     "next": "15.5.29",

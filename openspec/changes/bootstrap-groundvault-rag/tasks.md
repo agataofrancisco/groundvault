@@ -61,10 +61,10 @@
 
 ## 9. Frontend
 
-- [ ] 9.1 Criar a app Next.js com login demo por persona e um cliente API sem segredos no bundle; verificar com `npm run build` e uma pesquisa no bundle por `LLM_API_KEY` sem resultados
+- [x] 9.1 Criar a app Next.js com login demo por persona e um cliente API sem segredos no bundle; verificar com `npm run build` e uma pesquisa no bundle por `LLM_API_KEY` sem resultados
 - [ ] 9.2 Implementar a vista de documentos (upload/lista/eliminar conforme papel); verificar no browser que um membro não vê o upload e um admin consegue carregar e eliminar
-- [ ] 9.3 Implementar o chat com afirmações, badges de suporte, estado de abstenção e painel de citação (excerto, secção, página); verificar no browser os 3 casos de demo: resposta com 2 fontes, sem resposta e acesso bloqueado
-- [ ] 9.4 Implementar o comparador `dense | bm25 | hybrid` lado a lado; verificar no browser com uma pergunta em que os modos divergem
+- [x] 9.3 Implementar o chat com afirmações, badges de suporte, estado de abstenção e painel de citação (excerto, secção, página); verificar no browser os 3 casos de demo: resposta com 2 fontes, sem resposta e acesso bloqueado
+- [x] 9.4 Implementar o comparador `dense | bm25 | hybrid` lado a lado; verificar no browser com uma pergunta em que os modos divergem
 
 ## 10. Entrega e integração
 
