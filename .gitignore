@@ -22,3 +22,4 @@ frontend/.next/
 frontend/out/
 
 .orchestrate/
+.claude-flow/

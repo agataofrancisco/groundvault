@@ -20,6 +20,26 @@ def test_real_mode_with_blank_llm_key_refuses_to_start(tmp_path: Path) -> None:
         make_settings(tmp_path, demo_mode=False, llm_api_key="   ")
 
 
+def test_create_app_fails_at_startup_without_llm_key_in_real_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Arranque real (Settings lidos do ambiente): sem LLM_API_KEY a app não chega a existir."""
+    from app.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.chdir(tmp_path)  # evita ler um .env local
+    monkeypatch.setenv("DEMO_MODE", "false")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setenv("JWT_SECRET", TEST_JWT_SECRET)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "runtime"))
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(ValidationError, match="LLM_API_KEY"):
+            create_app()
+    finally:
+        get_settings.cache_clear()
+
+
 def test_real_mode_with_llm_key_and_secret_starts(tmp_path: Path) -> None:
     settings = make_settings(tmp_path, demo_mode=False, llm_api_key="sk-teste-local")
     assert settings.llm_provider == "openai-compatible"

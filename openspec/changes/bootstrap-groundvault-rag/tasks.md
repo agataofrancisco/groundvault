@@ -4,7 +4,7 @@
 
 - [x] 1.1 Criar a estrutura `backend/app/{api,auth,ingestion,retrieval,answering,store}`, `backend/tests`, `eval/`, `data/demo/`, `docs/learn/` e `frontend/`; verificar com `git status` que os ficheiros base existem
 - [x] 1.2 Confirmar na documentação oficial e fixar versões de FastAPI, Pydantic v2, ChromaDB, rank-bm25, pypdf, httpx, PyJWT, pytest e Ruff em `backend/pyproject.toml`; verificar que `pip install -e backend[dev]` termina sem erros num venv limpo
-- [ ] 1.3 Implementar a configuração (`Settings` Pydantic com `DEMO_MODE`, limites, caminhos, LLM, thresholds) e `.env.example`; verificar com teste que `DEMO_MODE=false` sem `LLM_API_KEY` falha ao arrancar
+- [x] 1.3 Implementar a configuração (`Settings` Pydantic com `DEMO_MODE`, limites, caminhos, LLM, thresholds) e `.env.example`; verificar com teste que `DEMO_MODE=false` sem `LLM_API_KEY` falha ao arrancar
 - [x] 1.4 Configurar Ruff e pytest e criar `GET /health` mínimo; verificar que `ruff check` e `pytest` passam e que `uvicorn` responde `200` em `/health`
 - [x] 1.5 Escrever `docs/learn/00-visao-geral.md` (mapa do pipeline com diagrama Mermaid e o percurso de um pedido); verificar que o diagrama corresponde aos módulos criados
 
