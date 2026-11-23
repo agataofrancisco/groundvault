@@ -68,12 +68,12 @@
 
 ## 10. Entrega e integração
 
-- [ ] 10.1 Escrever `Dockerfile`s e `docker-compose.yml` marcados "não testados localmente (sem Docker)"; verificar que `docker compose config` é válido quando o Docker existir, ou registar a pendência
-- [ ] 10.2 Criar CI GitHub Actions (Ruff, pytest, avaliação mock com gate de fugas, build do frontend); verificar que o workflow é sintacticamente válido e corre localmente com os mesmos comandos
-- [ ] 10.3 Escrever `README.md`, `docs/architecture.md`, `docs/decisions.md` e `docs/case-study.md` com métricas reais ou `TODO: medir`; verificar que todos os comandos do README correm como estão escritos
-- [ ] 10.4 Escrever `docs/learn/10-perguntas-de-entrevista.md` (≥25 perguntas com resposta curta e ligação ao ficheiro learn correspondente); verificar que cada resposta é consistente com o código final
-- [ ] 10.5 Teste de integração de ponta a ponta: seed → login → pergunta com 2 fontes → pergunta sem resposta → tentativa cross-group → eliminar documento → reindexar; verificar que passa com `pytest -m e2e`
-- [ ] 10.6 Revisão independente de segurança (autorização, uploads, injecção, logs) depois da implementação; verificar que os achados estão resolvidos ou documentados como limitações
+- [x] 10.1 Escrever `Dockerfile`s e `docker-compose.yml` marcados "não testados localmente (sem Docker)"; verificar que `docker compose config` é válido quando o Docker existir, ou registar a pendência
+- [x] 10.2 Criar CI GitHub Actions (Ruff, pytest, avaliação mock com gate de fugas, build do frontend); verificar que o workflow é sintacticamente válido e corre localmente com os mesmos comandos
+- [x] 10.3 Escrever `README.md`, `docs/architecture.md`, `docs/decisions.md` e `docs/case-study.md` com métricas reais ou `TODO: medir`; verificar que todos os comandos do README correm como estão escritos
+- [x] 10.4 Escrever `docs/learn/10-perguntas-de-entrevista.md` (≥25 perguntas com resposta curta e ligação ao ficheiro learn correspondente); verificar que cada resposta é consistente com o código final
+- [x] 10.5 Teste de integração de ponta a ponta: seed → login → pergunta com 2 fontes → pergunta sem resposta → tentativa cross-group → eliminar documento → reindexar; verificar que passa com `pytest -m e2e`
+- [x] 10.6 Revisão independente de segurança (autorização, uploads, injecção, logs) depois da implementação; verificar que os achados estão resolvidos ou documentados como limitações
 
 ## Workflow follow-up
 

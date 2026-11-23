@@ -1,0 +1,35 @@
+# NÃO TESTADO LOCALMENTE (sem Docker nesta máquina). `docker compose config` tem de ser
+# validado quando o Docker estiver instalado. Os segredos vêm de um `.env` local (nunca commitado).
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DEMO_MODE: "${DEMO_MODE:-true}"
+      JWT_SECRET: "${JWT_SECRET:-}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      DATA_DIR: /data/runtime
+    volumes:
+      - groundvault-data:/data/runtime
+    ports:
+      - "18000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status == 200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        BACKEND_URL: http://backend:8000
+    depends_on:
+      - backend
+    ports:
+      - "13000:13000"
+
+volumes:
+  groundvault-data:

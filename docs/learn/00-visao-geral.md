@@ -105,3 +105,7 @@ Para que apagar e reindexar seja idempotente. A fonte é o SQLite; o índice den
 
 **O que é que hoje não está implementado?**
 Pesquisa, reranking, geração e verificação. O estado está indicado na tabela acima e no `tasks.md`.
+
+## Estado atual (grupos 1 a 10)
+
+As secções acima descrevem o estado do grupo 1, quando o pipeline ainda estava em construção. Hoje todas as etapas do diagrama existem e estão testadas: `retrieve` (`POST /search`), `rerank` (opcional), `generate` e `verify` (`POST /ask`), com abstenção e 503 quando o provider falha. Os números de desempenho estão em `09-avaliacao-e-metricas.md`. Os ficheiros de cada etapa são: `06-geracao-e-citacoes.md`, `07-verificacao-e-abstencao.md`, `08-prompt-injection.md`.
