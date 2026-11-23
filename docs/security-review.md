@@ -70,3 +70,11 @@ Durante uma execução da avaliação, uma consulta densa falhou com `Error crea
 ## Testes desta revisão
 
 `backend/tests/test_security.py` (4 testes) e `backend/tests/test_e2e.py` (fluxo completo, incluindo a tentativa cross-group e a eliminação com reindexação).
+
+## Revisão independente do supervisor (2026-11-23)
+
+- O `/ask` só recebe chunks devolvidos por `run_search` (`backend/app/api/ask.py:102`), que usa o `can_read_document` (mesmo tenant **e** grupo em comum). O papel admin não dá acesso ao conteúdo. Isto ficou corrigido na revisão do grupo 2 e foi confirmado de novo.
+- O BM25 é construído só com chunks legíveis pelo utilizador (`retrieval/bm25.py:58`), por isso não há canal lateral pelo IDF. O índice denso filtra por tenant e grupo e depois revalida contra o SQLite.
+- Verificado no browser (portas 18000/13000, dados temporários): a Ana não vê os controlos de upload; o admin carrega um documento (201) e elimina-o (204) pela interface.
+- Suite completa: 276 testes passam; Ruff limpo.
+- **Pendente:** o conteúdo do `.env.example` (1.3), que não posso ler por uma regra de permissões, e o Docker (10.1).
