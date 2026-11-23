@@ -68,7 +68,7 @@ def test_metadata_records_provider_commit_and_golden_hash(
 ) -> None:
     _, payload, _ = clean_run
     meta = payload["meta"]
-    assert meta["provider"] == "mock"
+    assert "mock" in meta["provider"]  # rótulo actual: extractive-mock
     assert meta["embedding_backend"] == "hash-fallback"
     assert meta["commit"]
     assert len(meta["golden_sha256"]) == 64

@@ -16,7 +16,7 @@ from typing import Any, Protocol
 from app.config import Settings
 from app.retrieval.tokenizer import tokenize
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("groundvault.retrieval")  # no formatador JSON com redacção
 
 HASH_BACKEND_NAME = "hash-fallback"
 SENTENCE_TRANSFORMERS_BACKEND_NAME = "sentence-transformers"

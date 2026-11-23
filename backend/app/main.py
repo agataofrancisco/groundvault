@@ -48,7 +48,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if callable(close):
                 await close()
 
-    app = FastAPI(title="GroundVault", version="0.1.0", lifespan=lifespan)
+    # Fora do modo demo, a documentação interactiva e o esquema OpenAPI não são publicados:
+    # expõem a superfície da API sem autenticação.
+    docs_enabled = settings.demo_mode
+    app = FastAPI(
+        title="GroundVault",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+    )
     app.state.settings = settings
     app.state.retrieval = build_retrieval(settings)
     app.state.answer_provider = answer_provider

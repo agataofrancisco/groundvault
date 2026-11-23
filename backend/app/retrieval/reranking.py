@@ -11,7 +11,7 @@ from typing import Any, Protocol
 
 from app.config import Settings
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("groundvault.retrieval")  # no formatador JSON com redacção
 
 
 class Reranker(Protocol):
