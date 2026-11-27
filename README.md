@@ -1,96 +1,135 @@
 # GroundVault
 
-RAG para equipas que precisam de respostas com fonte e sem fugas entre equipas ou clientes. A resposta só usa documentos que o utilizador pode ler, cita cada afirmação, e diz "não há informação suficiente" quando não encontra evidência.
+**Permission-aware RAG that cites every claim and says "I don't know" when the evidence isn't there.**
 
-Todos os documentos são **sintéticos**. Os tenants (`vm-advogados`, `norte-compliance`) são fictícios.
+GroundVault answers questions over a team's private documents. It only searches documents the user
+is allowed to read, links every statement to the passage that supports it, and abstains instead of
+guessing. It is built for legal and compliance teams, where a confident wrong answer, or a leaked
+document from another client, costs more than no answer.
 
-## Estado
+> All documents are synthetic. The tenants (`vm-advogados`, `norte-compliance`) are fictional.
 
-- Backend, frontend, avaliação e documentação implementados e testados localmente.
-- **Qualidade medida só com provider simulado e embeddings de fallback.** Os números de `eval/reports/latest.md` não são qualidade de um modelo real. O que não foi medido aparece como `TODO: medir`.
-- **Docker não foi testado** (não está instalado nesta máquina). `Dockerfile`s e `docker-compose.yml` estão escritos e marcados como não testados.
-- Revisão de segurança feita pelo autor, não por terceiros: ver [`docs/security-review.md`](docs/security-review.md).
+## Highlights
 
-## Arranque rápido (Windows, PowerShell)
+- **Authorization runs before retrieval, not after.** Tenant and group filters apply inside the
+  search, so a forbidden chunk never reaches the prompt. The evaluation gate fails the build on any
+  cross-tenant leak.
+- **Hybrid search, measured.** Dense, BM25 and hybrid (Reciprocal Rank Fusion) retrieval, compared
+  on the same 75-question golden set instead of assuming hybrid wins.
+- **Grounded answers with a verifier.** The model must return claims with citations. A lexical and
+  numeric verifier checks each claim against its chunk. A relevance gate catches true-but-off-topic
+  answers.
+- **Prompt-injection defence.** Instructions embedded in documents are detected and treated as data.
+- **Production habits.** Versioned, deduplicated ingestion, JSON logs with redaction, `/health`,
+  Prometheus `/metrics`, CI, and a written security review.
 
-Pré-requisitos: Python 3.12 e Node 24.
+## Architecture
 
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e "backend[dev]"
-
-# Indexar o corpus demo (idempotente)
-$env:DEMO_MODE="true"; $env:PYTHONPATH="backend"; python -m app.scripts.seed
-
-# Backend em http://127.0.0.1:18000
-$env:DEMO_MODE="true"; uvicorn app.main:create_app --factory --app-dir backend --port 18000
+```mermaid
+flowchart LR
+    U[User / persona] --> FE[Next.js UI]
+    FE -->|JWT| API[FastAPI]
+    API --> AUTH{Tenant and group filter}
+    AUTH --> D[Dense search<br/>Chroma]
+    AUTH --> B[BM25]
+    D --> F[RRF fusion<br/>+ optional reranker]
+    B --> F
+    F --> G[LLM: claims + citations]
+    G --> V{Verifier and<br/>relevance gate}
+    V -->|supported| A[Answer with sources]
+    V -->|not supported| X[Abstain]
 ```
 
-Noutro terminal, a interface:
+More detail in [`docs/architecture.md`](docs/architecture.md).
 
-```powershell
-cd frontend
-npm ci
-npm run dev        # http://localhost:13000 (o /api é reencaminhado para BACKEND_URL, por omissão http://127.0.0.1:18000)
-```
+## Results
 
-Personas do modo demo: `ana@vm` (laboral), `rui@vm` (fiscal), `admin@vm` (administrador com os quatro grupos), `ines@norte` (outro tenant).
+Reference run: 75 questions, three retrieval modes, commit `4de946e`.
 
-## Validar
-
-Os mesmos comandos correm no CI (`.github/workflows/ci.yml`).
-
-```powershell
-ruff check backend eval                     # lint
-pytest -q                                   # testes (inclui o e2e)
-pytest -m e2e                              # só o fluxo ponta a ponta
-python eval/run_eval.py                     # avaliação mock; sai com 1 se houver fuga
-cd frontend; npm run build                  # build do frontend
-```
-
-## Usar a API
-
-Em PowerShell, `curl` é um alias de `Invoke-WebRequest`: use sempre `curl.exe`. Com texto acentuado, grave o corpo num ficheiro UTF-8 e envie-o com `--data-binary`.
-
-```powershell
-# Login demo (guarde o access_token da resposta)
-'{"email":"ana@vm"}' | Out-File -Encoding utf8 login.json
-curl.exe -X POST http://127.0.0.1:18000/auth/demo-login -H "Content-Type: application/json" --data-binary "@login.json"
-
-# Pergunta com fontes. Substitua TOKEN pelo access_token.
-'{"query":"Quantos dias por semana de teletrabalho são permitidos?"}' | Out-File -Encoding utf8 pergunta.json
-curl.exe -X POST http://127.0.0.1:18000/ask -H "Authorization: Bearer TOKEN" -H "Content-Type: application/json" --data-binary "@pergunta.json"
-```
-
-| Rota | Quem | Função |
-|---|---|---|
-| `POST /auth/demo-login` | público (só `DEMO_MODE`) | token de demonstração |
-| `GET /documents`, `GET /documents/{id}` | autenticado | metadados visíveis |
-| `POST /documents`, `DELETE /documents/{id}` | administrador do tenant | carregar e eliminar |
-| `POST /search` | autenticado | pesquisa `dense`, `bm25` ou `hybrid` |
-| `POST /ask` | autenticado | resposta com afirmações, citações e abstenção |
-| `GET /health` | público | estado dos componentes |
-| `GET /metrics` | administrador | formato Prometheus |
-
-## Configuração
-
-Todas as variáveis estão descritas em `backend/app/config.py`. Os principais: `DEMO_MODE`, `JWT_SECRET`, `LLM_API_KEY` (obrigatória fora do modo demo), `LLM_BASE_URL`, `LLM_MODEL`, `EMBEDDING_BACKEND`, `RERANKER_BACKEND`, `ANSWER_CONTEXT_K`, `VERIFIER_SUPPORTED_THRESHOLD`, `VERIFIER_UNCERTAIN_THRESHOLD`, `VERIFIER_QUESTION_COVERAGE`. Um `.env` local nunca é commitado.
-
-## Resultados (provider simulado, 75 perguntas, commit 4de946e)
-
-| Modo | recall@5 | MRR | abstenção correcta | fugas |
+| Mode | recall@5 | MRR | Correct abstention | Cross-tenant leaks |
 |---|---|---|---|---|
 | dense | 0.720 | 0.594 | 92.0% | 0 |
 | bm25 | 0.920 | 0.766 | 92.0% | 0 |
 | hybrid | 0.810 | 0.694 | 92.0% | 0 |
 
-Não são qualidade de um modelo real. O relatório completo, com metadados e categorias, está em [`eval/reports/latest.md`](eval/reports/latest.md). Interpretação em [`docs/learn/09-avaliacao-e-metricas.md`](docs/learn/09-avaliacao-e-metricas.md).
+- **Reproducible:** two independent runs on the same commit gave identical numbers.
+- **In-process latency** on a local Windows machine without a GPU: p50 5–17 ms, p95 16–34 ms.
+- **Honest caveat:** these use a simulated LLM and fallback embeddings. That is why dense loses to
+  BM25 here. Real-model quality, semantic embeddings, the reranker effect and cost are recorded as
+  `TODO: measure` in [`eval/reports/latest.md`](eval/reports/latest.md).
 
-## Documentação
+The [case study](docs/case-study.md) covers what went wrong and what was learned: a
+non-deterministic BM25 tie-break, false abstention, and year-based versions that lexical search
+can't separate.
 
-- [`docs/architecture.md`](docs/architecture.md): componentes, fluxo de um pedido e fronteiras de confiança.
-- [`docs/decisions.md`](docs/decisions.md): decisões e alternativas.
-- [`docs/case-study.md`](docs/case-study.md): o que foi construído, o que foi medido e o que falta.
-- [`docs/learn/`](docs/learn/): explicação por etapa, com saídas reais e perguntas de entrevista.
-- [`openspec/changes/bootstrap-groundvault-rag/`](openspec/changes/bootstrap-groundvault-rag/): proposta, design, especificações e tarefas.
+## Tech stack
+
+Python 3.12 · FastAPI · Pydantic v2 · ChromaDB · rank-bm25 · SQLite · optional
+sentence-transformers (embeddings and cross-encoder) · Next.js 15 / React 19 · pytest · Ruff ·
+Docker Compose · GitHub Actions
+
+## Run it locally (demo mode, no API keys)
+
+Requirements: Python 3.12 and Node 24.
+
+**Docker** (verified on 2026-11-27: backend healthy, UI served):
+
+```powershell
+docker compose up --build    # UI http://localhost:13000 · API http://localhost:18000/health
+```
+
+**Without Docker** (PowerShell):
+
+```powershell
+python -m venv .venv; .venv\Scripts\activate
+pip install -e "backend[dev]"
+$env:DEMO_MODE="true"; $env:PYTHONPATH="backend"; python -m app.scripts.seed      # index the demo corpus
+$env:DEMO_MODE="true"; uvicorn app.main:create_app --factory --app-dir backend --port 18000
+```
+
+```powershell
+cd frontend; npm ci; npm run dev    # http://localhost:13000
+```
+
+Demo personas: `ana@vm` (labour team), `rui@vm` (tax team), `admin@vm` (tenant admin), and
+`ines@norte` (a different tenant, useful for checking isolation).
+
+## Quality checks
+
+The same commands run in CI (`.github/workflows/ci.yml`):
+
+```powershell
+ruff check backend eval
+pytest -q                      # 277 tests, including end-to-end
+python eval/run_eval.py        # golden-set evaluation; exits 1 on any leak
+cd frontend; npm run build
+```
+
+## API
+
+| Route | Who | Purpose |
+|---|---|---|
+| `POST /auth/demo-login` | public (`DEMO_MODE` only) | demo token |
+| `GET /documents`, `GET /documents/{id}` | authenticated | visible metadata |
+| `POST /documents`, `DELETE /documents/{id}` | tenant admin | upload and delete |
+| `POST /search` | authenticated | `dense`, `bm25` or `hybrid` search |
+| `POST /ask` | authenticated | answer with claims, citations and abstention |
+| `GET /health` | public | component status |
+| `GET /metrics` | admin | Prometheus format |
+
+## Known limitations
+
+- **Single process:** local Chroma and SQLite, with no horizontal scaling.
+- **Demo auth only:** no SSO, the token lives in `sessionStorage`, and `/ask` has no rate limit.
+- **Self-review:** the security review was done by the author, not a third party
+  ([`docs/security-review.md`](docs/security-review.md)).
+
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md): components, request flow, trust boundaries.
+- [`docs/decisions.md`](docs/decisions.md): decisions and the alternatives considered.
+- [`docs/case-study.md`](docs/case-study.md): what was built, measured, and what's next.
+- [`docs/learn/`](docs/learn/) (Portuguese): step-by-step explanations covering chunking,
+  embeddings, BM25, RRF, authorization, citations, verification and prompt injection, plus
+  interview questions.
+- [`openspec/`](openspec/): proposal, design, specs and task list.
