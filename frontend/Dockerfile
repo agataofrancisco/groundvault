@@ -1,4 +1,4 @@
-# NÃO TESTADO LOCALMENTE (sem Docker nesta máquina). Validar com `docker build` antes de usar.
+# Verificado com Docker em 2026-11-27.
 FROM node:24-alpine AS build
 # O Next grava os rewrites no build: BACKEND_URL tem de ser passado aqui, não só em execução.
 ARG BACKEND_URL=http://backend:8000

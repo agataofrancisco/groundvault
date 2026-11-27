@@ -1,5 +1,5 @@
-# NÃO TESTADO LOCALMENTE (sem Docker nesta máquina). `docker compose config` tem de ser
-# validado quando o Docker estiver instalado. Os segredos vêm de um `.env` local (nunca commitado).
+# Verificado com docker compose em 2026-11-27.
+# Os segredos vêm de um `.env` local (nunca commitado).
 services:
   backend:
     build:

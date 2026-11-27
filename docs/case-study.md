@@ -48,7 +48,7 @@ Duas execuções independentes neste commit deram métricas idênticas. Latênci
 - Tudo corre num processo: Chroma local e SQLite.
 - Login demo, sem SSO. Token em `sessionStorage`.
 - Sem limitação de taxa em `/ask`.
-- Docker não foi testado: os ficheiros estão escritos e marcados.
+- Docker: `docker compose up --build` verificado em 2026-11-27 (backend healthy, frontend servido).
 - A revisão de segurança é do próprio autor, não de terceiros.
 
 ## Próximos passos, por ordem de valor
