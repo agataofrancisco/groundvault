@@ -21,7 +21,7 @@ document from another client, costs more than no answer.
   answers.
 - **Prompt-injection defence.** Instructions embedded in documents are detected and treated as data.
 - **Production habits.** Versioned, deduplicated ingestion, JSON logs with redaction, `/health`,
-  Prometheus `/metrics`, CI, and a written security review.
+  Prometheus `/metrics`, and a written security review.
 
 ## Architecture
 
@@ -66,7 +66,7 @@ can't separate.
 
 Python 3.12 · FastAPI · Pydantic v2 · ChromaDB · rank-bm25 · SQLite · optional
 sentence-transformers (embeddings and cross-encoder) · Next.js 15 / React 19 · pytest · Ruff ·
-Docker Compose · GitHub Actions
+Docker Compose
 
 ## Run it locally (demo mode, no API keys)
 
@@ -95,8 +95,6 @@ Demo personas: `ana@vm` (labour team), `rui@vm` (tax team), `admin@vm` (tenant a
 `ines@norte` (a different tenant, useful for checking isolation).
 
 ## Quality checks
-
-The same commands run in CI (`.github/workflows/ci.yml`):
 
 ```powershell
 ruff check backend eval

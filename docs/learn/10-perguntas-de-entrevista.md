@@ -117,7 +117,7 @@ Para evitar CORS e manter `BACKEND_URL` fora do bundle. O Next reencaminha as ch
 Porque o Next grava os rewrites no build. Em execução, a variável sozinha não muda o destino. → `frontend/Dockerfile`, decisão D10.
 
 **35. Como validas que o bundle não tem segredos?**
-Pesquisa por `LLM_API_KEY`, `BACKEND_URL` e padrões `sk-` em `.next/static`, no CI e localmente. Sem resultados. → `.github/workflows/ci.yml`.
+Pesquisa por `LLM_API_KEY`, `BACKEND_URL` e padrões `sk-` em `.next/static`, localmente, depois de `npm run build`. Sem resultados. (O passo equivalente do CI foi removido com o workflow em 2026-11-27.)
 
 **36. Porque é que o Docker não está testado e como o assinalas?**
 Porque o Docker não está instalado nesta máquina. Os ficheiros têm o aviso "NÃO TESTADO LOCALMENTE" e o README repete-o. → `docker-compose.yml`, `README.md`.
