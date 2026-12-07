@@ -25,6 +25,10 @@ Execução de referência: commit `4de946e`, 75 perguntas, três modos, provider
 
 Duas execuções independentes neste commit deram métricas idênticas. Latência em processo, máquina local Windows sem GPU: p50 entre 5 e 17 ms, p95 entre 16 e 34 ms.
 
+## Verificação local em 2026-12-07
+
+Uma nova execução de `python eval/run_eval.py` concluiu **75 perguntas × 3 modos**, com **0 fugas de autorização** no corpus sintético. O relatório está em [`eval/reports/verification-2026-12-07.md`](../eval/reports/verification-2026-12-07.md). O BM25 manteve recall@5 de 0,920; a precisão das citações foi 50,6% nesse modo. Esta execução usa provider extractivo simulado, embeddings `hash-fallback` e árvore local com alterações não commitadas. O workflow de CI foi reposto localmente, sem execução remota confirmada.
+
 ## O que não foi medido
 
 - Qualidade de um LLM real: `TODO: medir`.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { saveSession } from "../lib/session";
 import { text } from "../lib/text";
@@ -18,6 +18,23 @@ export default function LoginPage() {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [demoRecords, setDemoRecords] = useState(null);
+  const [publicRecords, setPublicRecords] = useState(null);
+
+  useEffect(() => {
+    const url = "https://czzjtalokuaysrytqwlg.supabase.co/rest/v1/portfolio_demo_records?select=id&project_slug=eq.groundvault";
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!key) return;
+    fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((rows) => setDemoRecords(rows.length))
+      .catch(() => setDemoRecords(0));
+    const publicUrl = "https://czzjtalokuaysrytqwlg.supabase.co/rest/v1/portfolio_public_data?select=id";
+    fetch(publicUrl, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((rows) => setPublicRecords(rows.length))
+      .catch(() => setPublicRecords(0));
+  }, []);
 
   async function login(email) {
     setBusy(email);
@@ -39,6 +56,8 @@ export default function LoginPage() {
         Demonstração com documentos sintéticos. Cada persona tem tenant, grupos e papel próprios, e o
         servidor aplica-os antes de qualquer texto chegar ao modelo.
       </p>
+      {demoRecords !== null ? <p className="muted">Supabase: {demoRecords} registos sintéticos carregados para a demo.</p> : null}
+      {publicRecords !== null ? <p className="muted">Dados públicos agregados: {publicRecords} indicadores com fonte registada.</p> : null}
       {error ? <p className="banner banner-warn" role="alert">{error}</p> : null}
       <div className="grid">
         {PERSONAS.map((persona) => (
